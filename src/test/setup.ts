@@ -10,6 +10,7 @@ import { resetAuthMock } from '@/mocks/handlers/auth.handlers';
 import { resetEventParticipantsMock } from '@/mocks/handlers/event-participants.handlers';
 import { resetEventsMock } from '@/mocks/handlers/events.handlers';
 import { resetPhotosMock } from '@/mocks/handlers/photos.handlers';
+import { resetRafflesMock } from '@/mocks/handlers/raffles.handlers';
 import { resetParticipantsMock } from '@/mocks/handlers/participants.handlers';
 import { server } from '@/mocks/node';
 import { uploadRunner } from '@/features/uploads/upload-runner';
@@ -88,6 +89,7 @@ afterEach(() => {
   resetEventParticipantsMock();
   resetEventsMock();
   resetPhotosMock();
+  resetRafflesMock();
   uploadRunner.reset();
   closeAllAlbumStreams();
   useAlbumLiveStore.setState({

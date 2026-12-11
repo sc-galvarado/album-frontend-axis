@@ -24,11 +24,7 @@ describe('ruteo', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it.each([
-    ['/admin/rifas', 'Rifas'],
-    ['/admin/rifas/3/bloques', 'Rifa: inventario y bloques'],
-    ['/sorteo/3', 'Sorteo'],
-  ])('%s muestra "%s" y "Próximamente"', async (path, title) => {
+  it.each([['/sorteo/3', 'Sorteo']])('%s muestra "%s" y "Próximamente"', async (path, title) => {
     renderApp(path);
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
     expect(screen.getByText('Próximamente')).toBeInTheDocument();

@@ -16,8 +16,8 @@ describe('modal "Sesión expirada"', () => {
     server.use(
       http.get('/api/admin/events', () => HttpResponse.json(sessionExpiredBody, { status: 401 })),
     );
-    const { router, queryClient } = renderApp('/admin/rifas');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Rifas' })).toBeInTheDocument();
+    const { router, queryClient } = renderApp('/admin/eventos');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Eventos' })).toBeInTheDocument();
 
     // La cookie venció: el backend ya no la acepta.
     setMockSession(false);
@@ -31,7 +31,7 @@ describe('modal "Sesión expirada"', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Ingresar' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin/login');
-    expect(router.state.location.search).toEqual({ redirect: '/admin/rifas' });
+    expect(router.state.location.search).toEqual({ redirect: '/admin/eventos' });
     expect(useAuthStore.getState().admin).toBeNull();
     expect(useModalUnauthorizedStore.getState().isOpen).toBe(false);
     expect(queryClient.getQueryData(['auth', 'me'])).toBeUndefined();

@@ -136,12 +136,10 @@ describe('/admin/login', () => {
   });
 
   it('con éxito vuelve al redirect de la URL', async () => {
-    const { router } = renderApp('/admin/login?redirect=%2Fadmin%2Frifas%2F3%2Fbloques');
+    const { router } = renderApp('/admin/login?redirect=%2Fadmin%2Frifas');
     await fillAndSubmit(MOCK_ADMIN_USERNAME, MOCK_ADMIN_PASSWORD);
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Rifa: inventario y bloques' }),
-    ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/admin/rifas/3/bloques');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rifas' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin/rifas');
   });
 
   it('ignora un redirect externo y va a /admin/eventos', async () => {

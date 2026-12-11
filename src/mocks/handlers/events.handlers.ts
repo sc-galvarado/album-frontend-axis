@@ -80,6 +80,11 @@ export function resetEventsMock(): void {
   sessionOpen = true;
 }
 
+/** Un evento del mock por id (lo usan los mocks de rifas para la fecha y el nombre). */
+export function getEventMock(id: string): Evento | undefined {
+  return eventos.find((item) => item.id === id);
+}
+
 /** Cambia los eventos del mock (las pruebas arman la lista que necesitan). */
 export function setEventsMock(next: Evento[]): void {
   eventos = next;
