@@ -6,7 +6,9 @@ import {
   crearPremio,
   editarPremio,
   editarRifa,
+  type MockBlock,
   type MockPrize,
+  type MockSlot,
   type MockRaffle,
 } from '@/mocks/handlers/raffles.validators';
 import type { Premio, Rifa } from '@/types/raffles/raffles.type';
@@ -23,6 +25,12 @@ import type { Premio, Rifa } from '@/types/raffles/raffles.type';
  */
 
 export const MOCK_ELEGIBLES = 87;
+let elegibles = MOCK_ELEGIBLES;
+
+/** Cambia los elegibles del mock (para probar el aviso de bloques con más lugares que elegibles). */
+export function setMockElegibles(value: number): void {
+  elegibles = value;
+}
 
 export const raffleClosedBody = {
   message: 'Volvé a abrirla para cambiar el inventario.',
@@ -96,6 +104,8 @@ function ok(status: number, title: string, message: string, data: unknown) {
 
 let raffles: MockRaffle[] = [];
 let prizes: MockPrize[] = [];
+let blocks: MockBlock[] = [];
+let slots: MockSlot[] = [];
 let seq = 0;
 let sessionOpen = true;
 /** Fotos de los premios (por id): se mantiene aparte para que `fotoUrl` cambie con cada subida. */
@@ -104,10 +114,14 @@ const photoVersion = new Map<string, number>();
 export function resetRafflesMock(): void {
   raffles = [];
   prizes = [];
+  blocks = [];
+  slots = [];
+  elegibles = MOCK_ELEGIBLES;
   seq = 0;
   sessionOpen = true;
   photoVersion.clear();
   orderRequests.length = 0;
+  blockRequests.length = 0;
 }
 
 /** Simula que venció la sesión del Admin (todas las rutas responden 401). */
@@ -153,8 +167,60 @@ export function seedPrize(
     orden: prizesOf(raffleId).length + 1,
   };
   prizes.push(prize);
+  addSlots(raffleId, prize.id, cantidad);
   if (options.foto) photoVersion.set(prize.id, 1);
   return prize;
+}
+
+function addSlots(raffleId: string, prizeId: string, count: number): void {
+  for (let index = 0; index < count; index += 1) {
+    slots.push({ id: uuid(3), raffleId, prizeId, blockId: null });
+  }
+}
+
+/** Siembra un bloque al final (pendiente o sorteado), con lugares ya repartidos si se pide. */
+export function seedBlock(
+  raffleId: string,
+  options: {
+    estado?: 'pendiente' | 'sorteado';
+    lugares?: Array<[prizeId: string, count: number]>;
+  } = {},
+): MockBlock {
+  const block: MockBlock = {
+    id: uuid(4),
+    raffleId,
+    position: blocksOf(raffleId).length + 1,
+    estado: options.estado ?? 'pendiente',
+  };
+  blocks.push(block);
+  for (const [prizeId, count] of options.lugares ?? []) {
+    let left = count;
+    for (const slot of slots) {
+      if (left > 0 && slot.prizeId === prizeId && slot.blockId === null) {
+        slot.blockId = block.id;
+        left -= 1;
+      }
+    }
+  }
+  return block;
+}
+
+export function getMockBlocks(raffleId: string): MockBlock[] {
+  return blocksOf(raffleId);
+}
+
+function blocksOf(raffleId: string): MockBlock[] {
+  return blocks
+    .filter((item) => item.raffleId === raffleId)
+    .sort((a, b) => a.position - b.position);
+}
+
+/** Los lugares de un bloque (o sin asignar con `null`), agrupados por el orden del inventario. */
+function slotsIn(raffleId: string, blockId: string | null): MockSlot[] {
+  const order = new Map(prizesOf(raffleId).map((item) => [item.id, item.orden]));
+  return slots
+    .filter((item) => item.raffleId === raffleId && item.blockId === blockId)
+    .sort((a, b) => (order.get(a.prizeId) ?? 0) - (order.get(b.prizeId) ?? 0));
 }
 
 export function getMockRaffle(id: string): MockRaffle | undefined {
@@ -167,7 +233,11 @@ function prizesOf(raffleId: string): MockPrize[] {
 
 function toPremio(prize: MockPrize): Premio {
   const version = photoVersion.get(prize.id);
+  const own = slots.filter((item) => item.prizeId === prize.id);
+  const inBlocks = own.filter((item) => item.blockId !== null).length;
   return {
+    enBloques: inBlocks,
+    libres: own.length - inBlocks,
     id: prize.id,
     nombre: prize.nombre,
     cantidad: prize.cantidad,
@@ -236,13 +306,13 @@ export const createRaffleHandler = http.post(
   },
 );
 
-export const getRaffleHandler = http.get('/api/rifas/:rifaId', ({ params }) => {
-  if (!sessionOpen) return unauthorized();
-  const raffle = getMockRaffle(String(params.rifaId));
-  if (!raffle) return raffleGone();
+function toDetail(raffle: MockRaffle) {
   const event = getEventMock(raffle.eventoId);
   const own = prizesOf(raffle.id);
-  return ok(200, 'Rifa', 'Detalle de la rifa.', {
+  const ownBlocks = blocksOf(raffle.id);
+  const firstPending = ownBlocks.find((item) => item.estado === 'pendiente');
+  const free = slotsIn(raffle.id, null);
+  return {
     rifa: toRifa(raffle),
     evento: {
       id: raffle.eventoId,
@@ -254,9 +324,28 @@ export const getRaffleHandler = http.get('/api/rifas/:rifaId', ({ params }) => {
     resumen: {
       premios: own.length,
       lugares: own.reduce((sum, item) => sum + item.cantidad, 0),
-      elegibles: MOCK_ELEGIBLES,
+      elegibles,
+      bloques: ownBlocks.length,
+      sorteados: ownBlocks.filter((item) => item.estado === 'sorteado').length,
+      sinAsignar: free.length,
     },
-  });
+    bloques: ownBlocks.map((item, index) => ({
+      id: item.id,
+      numero: index + 1,
+      estado: item.estado,
+      sorteadoEn: item.estado === 'sorteado' ? '2026-12-20T21:00:00.000Z' : null,
+      lugares: slotsIn(raffle.id, item.id).map((slot) => ({ id: slot.id, premioId: slot.prizeId })),
+      siguiente: item.id === firstPending?.id,
+    })),
+    sinAsignar: free.map((slot) => ({ id: slot.id, premioId: slot.prizeId })),
+  };
+}
+
+export const getRaffleHandler = http.get('/api/rifas/:rifaId', ({ params }) => {
+  if (!sessionOpen) return unauthorized();
+  const raffle = getMockRaffle(String(params.rifaId));
+  if (!raffle) return raffleGone();
+  return ok(200, 'Rifa', 'Detalle de la rifa.', toDetail(raffle));
 });
 
 export const updateRaffleHandler = http.patch('/api/rifas/:rifaId', async ({ params, request }) => {
@@ -291,6 +380,8 @@ export const deleteRaffleHandler = http.delete('/api/rifas/:rifaId', ({ params }
   if (raffle.estado === 'cerrada') return closed();
   raffles = raffles.filter((item) => item.id !== raffle.id);
   prizes = prizes.filter((item) => item.raffleId !== raffle.id);
+  blocks = blocks.filter((item) => item.raffleId !== raffle.id);
+  slots = slots.filter((item) => item.raffleId !== raffle.id);
   return ok(200, 'Rifa eliminada', 'La rifa se eliminó con su inventario.', null);
 });
 
@@ -318,8 +409,25 @@ export const updatePrizeHandler = http.patch(
     if (!prize) return prizeGone();
     const raffle = getMockRaffle(prize.raffleId);
     if (raffle?.estado === 'cerrada') return closed();
-    const result = editarPremio(await request.json(), prize);
+    const result = editarPremio(await request.json(), { ...prize });
     if (result.error) return invalid(result.error.path, result.error.message);
+    const target = result.value.cantidad;
+    if (target < prize.cantidad) {
+      const free = slots.filter((item) => item.prizeId === prize.id && item.blockId === null);
+      const toRemove = prize.cantidad - target;
+      if (free.length < toRemove) {
+        return conflict(
+          'Hay lugares en bloques',
+          `Quitá ${toRemove - free.length} lugar(es) de "${prize.nombre}" de los bloques antes de bajar la cantidad.`,
+        );
+      }
+      const drop = new Set(free.slice(0, toRemove).map((item) => item.id));
+      slots = slots.filter((item) => !drop.has(item.id));
+    } else if (target > prize.cantidad) {
+      addSlots(prize.raffleId, prize.id, target - prize.cantidad);
+    }
+    prize.nombre = result.value.nombre;
+    prize.cantidad = target;
     return ok(200, 'Premio guardado', 'Los cambios quedaron guardados.', {
       premio: toPremio(prize),
     });
@@ -331,7 +439,26 @@ export const deletePrizeHandler = http.delete('/api/premios/:premioId', ({ param
   const prize = prizes.find((item) => item.id === String(params.premioId));
   if (!prize) return prizeGone();
   if (getMockRaffle(prize.raffleId)?.estado === 'cerrada') return closed();
+  if (
+    slots.some(
+      (slot) =>
+        slot.prizeId === prize.id &&
+        blocks.find((item) => item.id === slot.blockId)?.estado === 'sorteado',
+    )
+  ) {
+    return HttpResponse.json(
+      {
+        message: 'Tiene lugares en un bloque sorteado.',
+        data: null,
+        title: 'El premio ya se sorteó',
+        success: false,
+        statusCode: 409,
+      },
+      { status: 409, headers },
+    );
+  }
   prizes = prizes.filter((item) => item.id !== prize.id);
+  slots = slots.filter((item) => item.prizeId !== prize.id);
   photoVersion.delete(prize.id);
   compact(prize.raffleId);
   return ok(200, 'Premio eliminado', 'El premio se quitó del inventario.', null);
@@ -416,7 +543,233 @@ export const prizePhotoHandler = http.get('/api/premios/:premioId/foto', ({ para
   );
 });
 
+// --- Bloques y lugares (fase 2): todas responden con el detalle completo ---------------
+
+const detailOk = (raffle: MockRaffle, title: string, message: string, status = 200) =>
+  ok(status, title, message, toDetail(raffle));
+
+function renumber(raffleId: string): void {
+  blocksOf(raffleId).forEach((item, index) => {
+    item.position = index + 1;
+  });
+}
+
+function conflict(title: string, message: string) {
+  return HttpResponse.json(
+    { message, data: null, title, success: false, statusCode: 409 },
+    { status: 409, headers },
+  );
+}
+
+/** Pedidos recibidos a las rutas de bloques y lugares (las pruebas revisan lo que se mandó). */
+export const blockRequests: Array<{ route: string; body: unknown }> = [];
+
+export const splitBlocksHandler = http.post(
+  '/api/rifas/:rifaId/bloques/dividir',
+  async ({ params, request }) => {
+    if (!sessionOpen) return unauthorized();
+    const raffle = getMockRaffle(String(params.rifaId));
+    if (!raffle) return raffleGone();
+    if (raffle.estado === 'cerrada') return closed();
+    const body = (await request.json()) as { tamano?: unknown };
+    blockRequests.push({ route: 'dividir', body });
+    const size = body.tamano;
+    if (typeof size !== 'number' || !Number.isInteger(size) || size < 1 || size > 100) {
+      return invalid(
+        'tamano',
+        'El tamaño del bloque tiene que ser un número entero entre 1 y 100.',
+      );
+    }
+    const drawnIds = new Set(
+      blocksOf(raffle.id)
+        .filter((item) => item.estado === 'sorteado')
+        .map((item) => item.id),
+    );
+    const order = new Map(prizesOf(raffle.id).map((item) => [item.id, item.orden]));
+    const toSplit = slots
+      .filter(
+        (item) => item.raffleId === raffle.id && !(item.blockId && drawnIds.has(item.blockId)),
+      )
+      .sort((a, b) => (order.get(a.prizeId) ?? 0) - (order.get(b.prizeId) ?? 0));
+    if (toSplit.length === 0)
+      return conflict(
+        'No hay premios para repartir',
+        'Agregá premios al inventario antes de armar los bloques.',
+      );
+    blocks = blocks.filter((item) => item.raffleId !== raffle.id || drawnIds.has(item.id));
+    toSplit.forEach((slot) => {
+      slot.blockId = null;
+    });
+    for (let start = 0; start < toSplit.length; start += size) {
+      const block = seedBlock(raffle.id);
+      toSplit.slice(start, start + size).forEach((slot) => {
+        slot.blockId = block.id;
+      });
+    }
+    return detailOk(raffle, 'Bloques armados', 'Los bloques quedaron armados.');
+  },
+);
+
+export const createBlockHandler = http.post('/api/rifas/:rifaId/bloques', ({ params }) => {
+  if (!sessionOpen) return unauthorized();
+  const raffle = getMockRaffle(String(params.rifaId));
+  if (!raffle) return raffleGone();
+  if (raffle.estado === 'cerrada') return closed();
+  blockRequests.push({ route: 'crear', body: null });
+  seedBlock(raffle.id);
+  return detailOk(raffle, 'Bloque agregado', 'El bloque quedó al final.');
+});
+
+export const deleteBlockHandler = http.delete('/api/bloques/:bloqueId', ({ params }) => {
+  if (!sessionOpen) return unauthorized();
+  const block = blocks.find((item) => item.id === String(params.bloqueId));
+  const raffle = block && getMockRaffle(block.raffleId);
+  if (!block || !raffle) {
+    return HttpResponse.json(
+      {
+        message: 'Puede que lo hayan eliminado. Actualizá la lista.',
+        data: null,
+        title: 'Bloque no encontrado',
+        success: false,
+        statusCode: 404,
+      },
+      { status: 404, headers },
+    );
+  }
+  if (raffle.estado === 'cerrada') return closed();
+  if (block.estado === 'sorteado')
+    return conflict(
+      'El bloque ya se sorteó',
+      'Los lugares de un bloque sorteado no se pueden cambiar.',
+    );
+  blockRequests.push({ route: 'borrar', body: block.id });
+  slots.forEach((slot) => {
+    if (slot.blockId === block.id) slot.blockId = null;
+  });
+  blocks = blocks.filter((item) => item.id !== block.id);
+  renumber(raffle.id);
+  return detailOk(raffle, 'Bloque eliminado', 'Sus premios volvieron a Sin asignar.');
+});
+
+export const reorderBlocksHandler = http.put(
+  '/api/rifas/:rifaId/bloques/orden',
+  async ({ params, request }) => {
+    if (!sessionOpen) return unauthorized();
+    const raffle = getMockRaffle(String(params.rifaId));
+    if (!raffle) return raffleGone();
+    if (raffle.estado === 'cerrada') return closed();
+    const { bloqueIds } = (await request.json()) as { bloqueIds?: unknown };
+    const ids = Array.isArray(bloqueIds) ? bloqueIds.map(String) : [];
+    blockRequests.push({ route: 'orden', body: ids });
+    const own = blocksOf(raffle.id);
+    const pending = own.filter((item) => item.estado === 'pendiente');
+    const exact =
+      ids.length === pending.length &&
+      new Set(ids).size === ids.length &&
+      pending.every((item) => ids.includes(item.id));
+    if (!exact) {
+      return invalid('bloqueIds', 'Mandá exactamente los bloques pendientes, sin repetir ninguno.');
+    }
+    const drawn = own.filter((item) => item.estado === 'sorteado');
+    [...drawn, ...ids.flatMap((id) => pending.find((item) => item.id === id) ?? [])].forEach(
+      (item, index) => {
+        item.position = index + 1;
+      },
+    );
+    return detailOk(raffle, 'Orden guardado', 'El orden de los bloques quedó guardado.');
+  },
+);
+
+export const moveSlotHandler = http.put(
+  '/api/lugares/:lugarId/bloque',
+  async ({ params, request }) => {
+    if (!sessionOpen) return unauthorized();
+    const slot = slots.find((item) => item.id === String(params.lugarId));
+    const raffle = slot && getMockRaffle(slot.raffleId);
+    if (!slot || !raffle) {
+      return HttpResponse.json(
+        {
+          message: 'Puede que lo hayan eliminado. Actualizá la lista.',
+          data: null,
+          title: 'Lugar no encontrado',
+          success: false,
+          statusCode: 404,
+        },
+        { status: 404, headers },
+      );
+    }
+    if (raffle.estado === 'cerrada') return closed();
+    const { bloqueId } = (await request.json()) as { bloqueId?: unknown };
+    blockRequests.push({ route: 'mover', body: { lugar: slot.id, bloqueId } });
+    const target =
+      typeof bloqueId === 'string' ? blocks.find((item) => item.id === bloqueId) : null;
+    if (typeof bloqueId === 'string' && target?.raffleId !== raffle.id) {
+      return HttpResponse.json(
+        {
+          message: 'Puede que lo hayan eliminado. Actualizá la lista.',
+          data: null,
+          title: 'Bloque no encontrado',
+          success: false,
+          statusCode: 404,
+        },
+        { status: 404, headers },
+      );
+    }
+    const from = blocks.find((item) => item.id === slot.blockId);
+    if (from?.estado === 'sorteado' || target?.estado === 'sorteado') {
+      return conflict(
+        'El bloque ya se sorteó',
+        'Los lugares de un bloque sorteado no se pueden cambiar.',
+      );
+    }
+    slot.blockId = target?.id ?? null;
+    return detailOk(raffle, 'Lugar movido', 'El lugar quedó en su nuevo bloque.');
+  },
+);
+
+export const deleteSlotHandler = http.delete('/api/lugares/:lugarId', ({ params }) => {
+  if (!sessionOpen) return unauthorized();
+  const slot = slots.find((item) => item.id === String(params.lugarId));
+  const raffle = slot && getMockRaffle(slot.raffleId);
+  if (!slot || !raffle) {
+    return HttpResponse.json(
+      {
+        message: 'Puede que lo hayan eliminado. Actualizá la lista.',
+        data: null,
+        title: 'Lugar no encontrado',
+        success: false,
+        statusCode: 404,
+      },
+      { status: 404, headers },
+    );
+  }
+  if (raffle.estado === 'cerrada') return closed();
+  if (slot.blockId !== null)
+    return conflict(
+      'Sacalo del bloque primero',
+      'Solo se puede eliminar un lugar que no está en un bloque.',
+    );
+  blockRequests.push({ route: 'quitar-lugar', body: slot.id });
+  slots = slots.filter((item) => item.id !== slot.id);
+  const prize = prizes.find((item) => item.id === slot.prizeId);
+  if (prize) {
+    prize.cantidad -= 1;
+    if (prize.cantidad === 0) {
+      prizes = prizes.filter((item) => item.id !== prize.id);
+      photoVersion.delete(prize.id);
+      compact(raffle.id);
+    }
+  }
+  return detailOk(raffle, 'Lugar eliminado', 'Se quitó del inventario.');
+});
+
 export const rafflesHandlers = [
+  splitBlocksHandler,
+  createBlockHandler,
+  deleteBlockHandler,
+  reorderBlocksHandler,
+  moveSlotHandler,
+  deleteSlotHandler,
   listRafflesHandler,
   createRaffleHandler,
   getRaffleHandler,

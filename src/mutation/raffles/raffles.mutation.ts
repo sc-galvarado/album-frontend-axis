@@ -1,15 +1,22 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
+import { moveSlotInDetail, reorderBlocksInDetail } from '@/features/raffles/raffle-detail';
 import { raffleKeys } from '@/queries/raffles/raffles.queries';
 import {
+  createBlock,
   createPrize,
   createRaffle,
   deletePrize,
+  deleteBlock,
   deletePrizePhoto,
   deleteRaffle,
+  deleteSlot,
+  moveSlot,
+  reorderBlocks,
   reorderPrizes,
   setRaffleState,
+  splitBlocks,
   updatePrize,
   updateRaffle,
   uploadPrizePhoto,
@@ -187,5 +194,126 @@ export function useDeletePrizePhotoMutation(raffleId: string) {
     meta: QUIET,
     onSuccess: () => refreshDetail(queryClient, raffleId),
     onError: () => refreshDetail(queryClient, raffleId),
+  });
+}
+
+// --- Bloques y lugares (fase 2) ----------------------------------------------------
+// Cada operación responde con el detalle completo de la rifa: reemplaza la caché del detalle.
+
+function replaceDetail(queryClient: QueryClient, raffleId: string, detail: RifaDetalle) {
+  queryClient.setQueryData(raffleKeys.detail(raffleId), detail);
+  return refreshLists(queryClient);
+}
+
+export function useSplitBlocksMutation(raffleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (tamano: number) => splitBlocks(raffleId, tamano),
+    meta: QUIET,
+    onSuccess: (detail) => replaceDetail(queryClient, raffleId, detail),
+    onError: () => refreshDetail(queryClient, raffleId),
+  });
+}
+
+export function useCreateBlockMutation(raffleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => createBlock(raffleId),
+    meta: QUIET,
+    onSuccess: (detail) => replaceDetail(queryClient, raffleId, detail),
+    onError: () => refreshDetail(queryClient, raffleId),
+  });
+}
+
+export function useDeleteBlockMutation(raffleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (blockId: string) => deleteBlock(blockId),
+    meta: QUIET,
+    onSuccess: (detail) => replaceDetail(queryClient, raffleId, detail),
+    onError: () => refreshDetail(queryClient, raffleId),
+  });
+}
+
+/** Eliminar un lugar sin asignar del inventario (baja la cantidad del premio). */
+export function useDeleteSlotMutation(raffleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (slotId: string) => deleteSlot(slotId),
+    meta: QUIET,
+    onSuccess: (detail) => replaceDetail(queryClient, raffleId, detail),
+    onError: () => refreshDetail(queryClient, raffleId),
+  });
+}
+
+/**
+ * Optimista: aplica `change` al detalle cargado y, si el servidor rechaza, vuelve a como estaba.
+ * Si hay varias seguidas, solo la última respuesta reemplaza la caché (las demás ya se ven).
+ */
+function optimisticDetail<TVariables>(
+  queryClient: QueryClient,
+  raffleId: string,
+  key: readonly unknown[],
+  change: (detail: RifaDetalle, variables: TVariables) => RifaDetalle,
+) {
+  const detailKey = raffleKeys.detail(raffleId);
+  return {
+    mutationKey: key,
+    onMutate: async (variables: TVariables) => {
+      await queryClient.cancelQueries({ queryKey: detailKey });
+      const previous = queryClient.getQueryData<RifaDetalle>(detailKey);
+      queryClient.setQueryData<RifaDetalle>(detailKey, (current) =>
+        current ? change(current, variables) : current,
+      );
+      return { previous };
+    },
+    onError: (_error: unknown, _variables: TVariables, context?: { previous?: RifaDetalle }) => {
+      if (context?.previous) queryClient.setQueryData(detailKey, context.previous);
+    },
+    onSuccess: (detail: RifaDetalle) => {
+      if (queryClient.isMutating({ mutationKey: key }) <= 1)
+        queryClient.setQueryData(detailKey, detail);
+    },
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: key }) <= 1) {
+        return Promise.all([
+          queryClient.invalidateQueries({ queryKey: detailKey }),
+          refreshLists(queryClient),
+        ]);
+      }
+      return undefined;
+    },
+  };
+}
+
+/** Mover un lugar a un bloque pendiente o a sin asignar (`bloqueId: null`). */
+export function useMoveSlotMutation(raffleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ slotId, bloqueId }: { slotId: string; bloqueId: string | null }) =>
+      moveSlot(slotId, bloqueId),
+    meta: QUIET,
+    ...optimisticDetail(
+      queryClient,
+      raffleId,
+      ['raffles', 'slot-move', raffleId],
+      (detail, { slotId, bloqueId }: { slotId: string; bloqueId: string | null }) =>
+        moveSlotInDetail(detail, slotId, bloqueId),
+    ),
+  });
+}
+
+/** Reordenar los bloques pendientes con ▲▼ (se manda el orden completo de los pendientes). */
+export function useReorderBlocksMutation(raffleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (bloqueIds: string[]) => reorderBlocks(raffleId, bloqueIds),
+    meta: QUIET,
+    ...optimisticDetail(
+      queryClient,
+      raffleId,
+      ['raffles', 'block-order', raffleId],
+      (detail, bloqueIds: string[]) => reorderBlocksInDetail(detail, bloqueIds),
+    ),
   });
 }

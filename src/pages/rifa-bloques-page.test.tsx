@@ -37,8 +37,7 @@ describe('/admin/rifas/$id/bloques', () => {
     const { rifa } = setup();
     await openRaffle(rifa.id);
     expect(screen.getByRole('heading', { level: 1, name: 'Rifa de cierre' })).toBeInTheDocument();
-    expect(screen.getByTestId('summary-premios')).toHaveTextContent('2');
-    expect(screen.getByTestId('summary-lugares')).toHaveTextContent('4');
+    expect(screen.getByTestId('summary-premios')).toHaveTextContent('4');
     expect(screen.getByTestId('summary-elegibles')).toHaveTextContent(String(MOCK_ELEGIBLES));
     expect(screen.getByText('presentes que no están excluidos')).toBeInTheDocument();
     expect(names()).toEqual(['Smart TV', 'Vale de compras']);
@@ -87,7 +86,7 @@ describe('/admin/rifas/$id/bloques', () => {
     await user.type(form.getByLabelText('Cantidad'), '2');
     await user.click(form.getByRole('button', { name: 'Agregar premio' }));
     await waitFor(() => expect(names()).toEqual(['Smart TV', 'Vale de compras', 'Bicicleta']));
-    expect(screen.getByTestId('summary-lugares')).toHaveTextContent('6');
+    expect(screen.getByTestId('summary-premios')).toHaveTextContent('6');
   });
 
   it('edita un premio', async () => {
@@ -101,7 +100,7 @@ describe('/admin/rifas/$id/bloques', () => {
     await user.clear(qty);
     await user.type(qty, '5');
     await user.click(within(dialog).getByRole('button', { name: 'Guardar cambios' }));
-    await waitFor(() => expect(screen.getByTestId('summary-lugares')).toHaveTextContent('8'));
+    await waitFor(() => expect(screen.getByTestId('summary-premios')).toHaveTextContent('8'));
   });
 
   it('elimina un premio tras confirmar', async () => {

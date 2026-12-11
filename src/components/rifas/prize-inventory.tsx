@@ -38,6 +38,30 @@ import type { Premio } from '@/types/raffles/raffles.type';
 
 const ITEM = 'min-h-11 text-base md:min-h-8 md:text-sm';
 
+function Stat({
+  label,
+  value,
+  testId,
+  highlight = false,
+}: {
+  label: string;
+  value: number;
+  testId: string;
+  highlight?: boolean;
+}) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd
+        data-testid={testId}
+        className={highlight && value > 0 ? 'font-bold text-brand' : 'font-bold text-foreground'}
+      >
+        {formatNumber(value)}
+      </dd>
+    </div>
+  );
+}
+
 function Thumb({ premio, uploading }: { premio: Premio; uploading: boolean }) {
   return (
     <div className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
@@ -128,11 +152,12 @@ export function PrizeInventory({
                         Subiendo foto…
                       </span>
                     )}
-                    Cantidad:{' '}
-                    <span className="font-bold text-foreground">
-                      {formatNumber(premio.cantidad)}
-                    </span>
                   </p>
+                  <dl className="mt-1 flex gap-5 text-sm">
+                    <Stat label="Total" testId="prize-total" value={premio.cantidad} />
+                    <Stat label="En bloques" testId="prize-en-bloques" value={premio.enBloques} />
+                    <Stat label="Libres" testId="prize-libres" value={premio.libres} highlight />
+                  </dl>
                 </div>
                 {!readOnly && (
                   <div className="ml-auto flex items-center gap-1">

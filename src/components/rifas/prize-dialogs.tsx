@@ -34,13 +34,28 @@ export function EditPrizeDialog({
   onClose: () => void;
 }) {
   const update = useUpdatePrizeMutation(raffleId);
+  // Un 409 (por ejemplo "Hay lugares en bloques" al bajar la cantidad) se lee en el diálogo.
+  const [conflict, setConflict] = useState<{ title: string; message: string } | null>(null);
+  const close = () => {
+    setConflict(null);
+    onClose();
+  };
   return (
     <ResponsiveModal
       open={premio !== null}
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={(open) => !open && close()}
       title="Editar premio"
       description="Cambiá el nombre o la cantidad."
     >
+      {conflict && (
+        <div
+          role="alert"
+          className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
+        >
+          <p className="font-bold text-destructive">{conflict.title}</p>
+          <p>{conflict.message}</p>
+        </div>
+      )}
       {premio && (
         <PrizeForm
           key={premio.id}
@@ -55,11 +70,15 @@ export function EditPrizeDialog({
               ? Promise.resolve()
               : update.mutateAsync({ id: premio.id, body: changed });
           }}
-          onSuccess={onClose}
+          onSuccess={close}
           onError={(error) => {
+            const info = getApiErrorInfo(error);
+            if (info.status === 409) {
+              setConflict({ title: info.title, message: info.message });
+              return;
+            }
             toastApiError(error);
-            const status = getApiErrorInfo(error).status;
-            if (status === 404 || status === 409) onClose();
+            if (info.status === 404) close();
           }}
         />
       )}

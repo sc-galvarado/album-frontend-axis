@@ -81,3 +81,18 @@ export function editarRifa(body: unknown, raffle: MockRaffle): Result<MockRaffle
   if (typeof data.fecha === 'string') raffle.fecha = data.fecha;
   return { value: raffle };
 }
+
+export interface MockBlock {
+  id: string;
+  raffleId: string;
+  position: number;
+  estado: 'pendiente' | 'sorteado';
+}
+
+export interface MockSlot {
+  id: string;
+  raffleId: string;
+  prizeId: string;
+  /** `null`: sin asignar. */
+  blockId: string | null;
+}

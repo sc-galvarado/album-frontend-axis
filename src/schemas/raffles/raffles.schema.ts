@@ -106,6 +106,9 @@ export const prizeSchema = z.object({
   cantidad: z.number().int().min(1),
   orden: z.number().int().min(1),
   fotoUrl: z.string().nullable(),
+  /** Lugares del premio que están en un bloque y los que no (`enBloques + libres = cantidad`). */
+  enBloques: z.number().int().min(0),
+  libres: z.number().int().min(0),
 });
 
 /** `data` de GET /api/eventos/:eventoId/rifas */
@@ -113,7 +116,29 @@ export const rafflesDataSchema = z.object({ rifas: z.array(raffleSchema) });
 /** `data` de POST /api/eventos/:eventoId/rifas, PATCH /api/rifas/:rifaId y PUT .../estado */
 export const raffleDataSchema = z.object({ rifa: raffleSchema });
 
-/** `data` de GET /api/rifas/:rifaId */
+export const BLOCK_STATES = ['pendiente', 'sorteado'] as const;
+export const BLOCK_SIZE_MAX = 100;
+export const BLOCK_SIZE_MESSAGE =
+  'El tamaño del bloque tiene que ser un número entero entre 1 y 100.';
+
+/** Un lugar: una unidad de un premio. */
+export const slotSchema = z.object({ id: z.uuid(), premioId: z.uuid() });
+
+export const blockSchema = z.object({
+  id: z.uuid(),
+  numero: z.number().int().min(1),
+  estado: z.enum(BLOCK_STATES),
+  sorteadoEn: z.string().nullable(),
+  lugares: z.array(slotSchema),
+  siguiente: z.boolean(),
+});
+
+/** Body de POST /api/rifas/:rifaId/bloques/dividir */
+export const splitBodySchema = z.object({
+  tamano: z.number().int().min(1, BLOCK_SIZE_MESSAGE).max(BLOCK_SIZE_MAX, BLOCK_SIZE_MESSAGE),
+});
+
+/** `data` de GET /api/rifas/:rifaId y de cada operación de bloques y lugares. */
 export const raffleDetailDataSchema = z.object({
   rifa: raffleSchema,
   evento: z.object({
@@ -127,7 +152,12 @@ export const raffleDetailDataSchema = z.object({
     premios: z.number().int().min(0),
     lugares: z.number().int().min(0),
     elegibles: z.number().int().min(0),
+    bloques: z.number().int().min(0),
+    sorteados: z.number().int().min(0),
+    sinAsignar: z.number().int().min(0),
   }),
+  bloques: z.array(blockSchema),
+  sinAsignar: z.array(slotSchema),
 });
 
 /** `data` de POST /api/rifas/:rifaId/premios, PATCH /api/premios/:premioId y PUT/DELETE .../foto */

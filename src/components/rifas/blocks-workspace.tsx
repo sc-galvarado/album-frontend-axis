@@ -1,0 +1,350 @@
+import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
+import { useState, type DragEvent, type ReactNode } from 'react';
+
+import { ConfirmDialog, MoveSlotDialog } from '@/components/rifas/block-dialogs';
+import { PrizeInventory } from '@/components/rifas/prize-inventory';
+import { SlotChip } from '@/components/rifas/slot-chip';
+import { SplitBar } from '@/components/rifas/split-bar';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { toastApiError } from '@/features/tanstack-query/query-client';
+import { findSlotBlock } from '@/features/raffles/raffle-detail';
+import { pluralize } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import {
+  useCreateBlockMutation,
+  useDeleteBlockMutation,
+  useDeleteSlotMutation,
+  useMoveSlotMutation,
+  useReorderBlocksMutation,
+} from '@/mutation/raffles/raffles.mutation';
+import type { Bloque, Lugar, RifaDetalle } from '@/types/raffles/raffles.type';
+
+const POOL = 'pool';
+
+const BLOCK_BADGE = {
+  siguiente: 'border-transparent bg-brand text-brand-foreground',
+  pendiente: 'border-border bg-transparent text-foreground',
+  sorteado: 'border-border bg-muted text-muted-foreground',
+} as const;
+
+function BlockBadge({ block }: { block: Bloque }) {
+  const kind =
+    block.estado === 'sorteado' ? 'sorteado' : block.siguiente ? 'siguiente' : 'pendiente';
+  const label = { siguiente: 'Siguiente', pendiente: 'Pendiente', sorteado: 'Sorteado' }[kind];
+  return (
+    <span
+      data-testid="block-state"
+      data-kind={kind}
+      className={cn(
+        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold',
+        BLOCK_BADGE[kind],
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
+/**
+ * Bloques y lugares de la rifa: el inventario con "Sin asignar" a la izquierda y las tarjetas de
+ * los bloques a la derecha. Mover un lugar: tocándolo ("Mover a…") o, en escritorio, arrastrándolo
+ * (HTML5 nativo). El cambio es optimista. Los bloques sorteados y la rifa cerrada son de solo lectura.
+ */
+export function BlocksWorkspace({
+  detail,
+  readOnly,
+  elegibles,
+}: {
+  detail: RifaDetalle;
+  readOnly: boolean;
+  elegibles: number;
+}) {
+  const raffleId = detail.rifa.id;
+  const move = useMoveSlotMutation(raffleId);
+  const deleteSlot = useDeleteSlotMutation(raffleId);
+  const createBlock = useCreateBlockMutation(raffleId);
+  const deleteBlock = useDeleteBlockMutation(raffleId);
+  const reorder = useReorderBlocksMutation(raffleId);
+
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
+  const [deletingSlot, setDeletingSlot] = useState<string | null>(null);
+  const [deletingBlock, setDeletingBlock] = useState<Bloque | null>(null);
+
+  const names = new Map(detail.premios.map((premio) => [premio.id, premio.nombre]));
+  const nameOf = (slot: Lugar) => names.get(slot.premioId) ?? 'Premio';
+  const pending = detail.bloques.filter((block) => block.estado === 'pendiente');
+
+  const moveTo = (slotId: string, target: string | null) => {
+    if (findSlotBlock(detail, slotId) === target) return;
+    move.mutate({ slotId, bloqueId: target }, { onError: toastApiError });
+  };
+
+  const handleDragStart = (slotId: string) => (event: DragEvent<HTMLElement>) => {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', slotId);
+    setDragging(slotId);
+  };
+  const endDrag = () => {
+    setDragging(null);
+    setOver(null);
+  };
+
+  /** Props de una zona donde se puede soltar un lugar (un bloque pendiente o Sin asignar). */
+  const dropZone = (id: string, target: string | null) => ({
+    onDragOver: (event: DragEvent<HTMLElement>) => {
+      if (dragging === null) return;
+      event.preventDefault();
+      setOver(id);
+    },
+    onDragLeave: (event: DragEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+        setOver((current) => (current === id ? null : current));
+      }
+    },
+    onDrop: (event: DragEvent<HTMLElement>) => {
+      if (dragging === null) return;
+      event.preventDefault();
+      const slotId = dragging;
+      endDrag();
+      moveTo(slotId, target);
+    },
+  });
+
+  const chipOf = (slot: Lugar, remove: 'block' | 'pool', locked: boolean, onRemove: () => void) => (
+    <SlotChip
+      key={slot.id}
+      slotId={slot.id}
+      nombre={nameOf(slot)}
+      remove={remove}
+      locked={locked || readOnly}
+      dragging={dragging === slot.id}
+      onOpen={() => setMoving(slot.id)}
+      onRemove={onRemove}
+      onDragStart={handleDragStart(slot.id)}
+      onDragEnd={endDrag}
+    />
+  );
+
+  const swapPending = (block: Bloque, delta: -1 | 1) => {
+    const ids = pending.map((item) => item.id);
+    const from = ids.indexOf(block.id);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= ids.length) return;
+    [ids[from], ids[to]] = [ids[to] as string, ids[from] as string];
+    reorder.mutate(ids, { onError: toastApiError });
+  };
+
+  const movingSlot = moving
+    ? (detail.sinAsignar.find((slot) => slot.id === moving) ??
+      detail.bloques.flatMap((block) => block.lugares).find((slot) => slot.id === moving))
+    : undefined;
+  const slotToDelete = detail.sinAsignar.find((slot) => slot.id === deletingSlot);
+  const prizeToDelete = detail.premios.find((premio) => premio.id === slotToDelete?.premioId);
+
+  let leftover: ReactNode;
+  if (detail.sinAsignar.length === 0) {
+    leftover = (
+      <span className="text-sm text-muted-foreground">Todos los premios están en un bloque.</span>
+    );
+  } else {
+    leftover = detail.sinAsignar.map((slot) =>
+      chipOf(slot, 'pool', false, () => setDeletingSlot(slot.id)),
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <SplitBar raffleId={raffleId} pendingBlocks={pending.length} disabled={readOnly} />
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-6">
+          <PrizeInventory raffleId={raffleId} premios={detail.premios} readOnly={readOnly} />
+
+          <div
+            data-testid="unassigned-zone"
+            data-over={over === POOL ? 'true' : undefined}
+            {...(readOnly ? {} : dropZone(POOL, null))}
+            className={cn(
+              'rounded-xl border-2 border-dashed p-3',
+              over === POOL && 'border-brand-accent bg-brand-accent/5',
+            )}
+          >
+            <h2 className="mb-2 text-xs font-bold tracking-widest text-brand uppercase">
+              Sin asignar · tocá un premio para moverlo
+            </h2>
+            <div className="flex flex-wrap gap-1.5">{leftover}</div>
+          </div>
+        </div>
+
+        <ul className="flex flex-col gap-4" aria-label="Bloques">
+          {detail.bloques.map((block, index) => {
+            const drawn = block.estado === 'sorteado';
+            const pendingIndex = pending.findIndex((item) => item.id === block.id);
+            const previous = detail.bloques[index - 1];
+            const canUp =
+              !readOnly && !drawn && pendingIndex > 0 && previous?.estado !== 'sorteado';
+            const canDown =
+              !readOnly && !drawn && pendingIndex >= 0 && pendingIndex < pending.length - 1;
+            const droppable = !readOnly && !drawn;
+            return (
+              <li key={block.id}>
+                <Card
+                  data-testid="block-card"
+                  data-block-id={block.id}
+                  data-state={block.estado}
+                  className={cn(
+                    'gap-3 py-4',
+                    block.siguiente && 'border-brand',
+                    drawn && 'opacity-75',
+                  )}
+                >
+                  <CardHeader className="flex flex-row flex-wrap items-center gap-2 px-4">
+                    <CardTitle className="text-base">Bloque {block.numero}</CardTitle>
+                    <span data-testid="block-count" className="text-sm text-muted-foreground">
+                      {pluralize(block.lugares.length, 'premio', 'premios')}
+                    </span>
+                    <BlockBadge block={block} />
+                    {!readOnly && !drawn && (
+                      <span className="ml-auto flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="size-11"
+                          aria-label={`Subir bloque ${block.numero}`}
+                          disabled={!canUp}
+                          onClick={() => swapPending(block, -1)}
+                        >
+                          <ChevronUp />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="size-11"
+                          aria-label={`Bajar bloque ${block.numero}`}
+                          disabled={!canDown}
+                          onClick={() => swapPending(block, 1)}
+                        >
+                          <ChevronDown />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-11"
+                          aria-label={`Eliminar bloque ${block.numero}`}
+                          title="Eliminar bloque (sus premios vuelven a Sin asignar)"
+                          onClick={() =>
+                            block.lugares.length === 0
+                              ? deleteBlock.mutate(block.id, { onError: toastApiError })
+                              : setDeletingBlock(block)
+                          }
+                        >
+                          <Trash2 />
+                        </Button>
+                      </span>
+                    )}
+                  </CardHeader>
+                  <CardContent className="px-4">
+                    <div
+                      data-testid="block-body"
+                      data-over={over === block.id ? 'true' : undefined}
+                      {...(droppable ? dropZone(block.id, block.id) : {})}
+                      className={cn(
+                        'flex min-h-14 flex-wrap items-center gap-1.5 rounded-lg border-2 border-dashed p-2',
+                        over === block.id && 'border-brand-accent bg-brand-accent/5',
+                        !droppable && 'border-transparent bg-muted/40',
+                      )}
+                    >
+                      {block.lugares.length === 0 ? (
+                        <span className="text-sm text-muted-foreground">
+                          {drawn || readOnly ? 'Sin premios.' : 'Tocá un premio para moverlo aquí.'}
+                        </span>
+                      ) : (
+                        block.lugares.map((slot) =>
+                          chipOf(slot, 'block', drawn, () =>
+                            move.mutate(
+                              { slotId: slot.id, bloqueId: null },
+                              { onError: toastApiError },
+                            ),
+                          ),
+                        )
+                      )}
+                    </div>
+                    {!drawn && block.lugares.length > elegibles && (
+                      <p
+                        data-testid="block-warning"
+                        className="mt-2 rounded-md border border-primary bg-primary/20 px-3 py-2 text-sm font-medium text-primary-foreground"
+                      >
+                        Hay {block.lugares.length} premios y solo {elegibles} participantes
+                        elegibles.
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              </li>
+            );
+          })}
+          {!readOnly && (
+            <li>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="w-full border-dashed"
+                disabled={createBlock.isPending}
+                onClick={() => createBlock.mutate(undefined, { onError: toastApiError })}
+              >
+                <Plus /> Nuevo bloque
+              </Button>
+            </li>
+          )}
+        </ul>
+      </div>
+
+      <MoveSlotDialog
+        premio={movingSlot ? nameOf(movingSlot) : null}
+        currentBlockId={moving ? (findSlotBlock(detail, moving) ?? null) : null}
+        bloques={detail.bloques}
+        onClose={() => setMoving(null)}
+        onPick={(target) => {
+          const slotId = moving;
+          setMoving(null);
+          if (slotId) moveTo(slotId, target);
+        }}
+      />
+      <ConfirmDialog
+        open={deletingSlot !== null}
+        title="Eliminar del inventario"
+        description={
+          prizeToDelete && prizeToDelete.cantidad > 1
+            ? `¿Eliminar 1 "${prizeToDelete.nombre}" del inventario? La cantidad baja de ${prizeToDelete.cantidad} a ${prizeToDelete.cantidad - 1}.`
+            : `Se elimina "${prizeToDelete?.nombre ?? ''}" del inventario.`
+        }
+        confirmLabel="Eliminar"
+        onCancel={() => setDeletingSlot(null)}
+        onConfirm={() => {
+          const slotId = deletingSlot;
+          setDeletingSlot(null);
+          if (slotId) deleteSlot.mutate(slotId, { onError: toastApiError });
+        }}
+      />
+      <ConfirmDialog
+        open={deletingBlock !== null}
+        title={`Eliminar el bloque ${deletingBlock?.numero ?? ''}`}
+        description={`Sus ${deletingBlock?.lugares.length ?? 0} premios vuelven a Sin asignar.`}
+        confirmLabel="Eliminar"
+        onCancel={() => setDeletingBlock(null)}
+        onConfirm={() => {
+          const block = deletingBlock;
+          setDeletingBlock(null);
+          if (block) deleteBlock.mutate(block.id, { onError: toastApiError });
+        }}
+      />
+    </div>
+  );
+}

@@ -94,3 +94,41 @@ export async function deletePrizePhoto(prizeId: string): Promise<Premio> {
   const response = await api.delete<unknown>(`/premios/${id(prizeId)}/foto`);
   return parseApiData(prizeDataSchema, response).premio;
 }
+
+// --- Bloques y lugares (fase 2): cada operación responde con el detalle completo de la rifa ---
+
+/** POST /api/rifas/:rifaId/bloques/dividir: rearma los bloques pendientes de `tamano` lugares. */
+export async function splitBlocks(raffleId: string, tamano: number): Promise<RifaDetalle> {
+  const response = await api.post<unknown>(`/rifas/${id(raffleId)}/bloques/dividir`, { tamano });
+  return parseApiData(raffleDetailDataSchema, response);
+}
+
+/** POST /api/rifas/:rifaId/bloques: un bloque vacío al final. */
+export async function createBlock(raffleId: string): Promise<RifaDetalle> {
+  const response = await api.post<unknown>(`/rifas/${id(raffleId)}/bloques`, {});
+  return parseApiData(raffleDetailDataSchema, response);
+}
+
+/** DELETE /api/bloques/:bloqueId: sus lugares vuelven a sin asignar. */
+export async function deleteBlock(blockId: string): Promise<RifaDetalle> {
+  const response = await api.delete<unknown>(`/bloques/${id(blockId)}`);
+  return parseApiData(raffleDetailDataSchema, response);
+}
+
+/** PUT /api/rifas/:rifaId/bloques/orden: exactamente los bloques pendientes, en el orden nuevo. */
+export async function reorderBlocks(raffleId: string, bloqueIds: string[]): Promise<RifaDetalle> {
+  const response = await api.put<unknown>(`/rifas/${id(raffleId)}/bloques/orden`, { bloqueIds });
+  return parseApiData(raffleDetailDataSchema, response);
+}
+
+/** PUT /api/lugares/:lugarId/bloque: a un bloque o (con `null`) a sin asignar. */
+export async function moveSlot(slotId: string, bloqueId: string | null): Promise<RifaDetalle> {
+  const response = await api.put<unknown>(`/lugares/${id(slotId)}/bloque`, { bloqueId });
+  return parseApiData(raffleDetailDataSchema, response);
+}
+
+/** DELETE /api/lugares/:lugarId: solo sin asignar; baja la cantidad del premio. */
+export async function deleteSlot(slotId: string): Promise<RifaDetalle> {
+  const response = await api.delete<unknown>(`/lugares/${id(slotId)}`);
+  return parseApiData(raffleDetailDataSchema, response);
+}

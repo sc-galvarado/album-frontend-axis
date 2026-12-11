@@ -4,7 +4,7 @@ import { ArrowLeft, Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
-import { PrizeInventory } from '@/components/rifas/prize-inventory';
+import { BlocksWorkspace } from '@/components/rifas/blocks-workspace';
 import { RaffleFormDialog } from '@/components/rifas/raffle-form-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -33,16 +33,27 @@ function BackLink({ eventoId }: { eventoId?: string }) {
   );
 }
 
-function SummaryTile({ label, value, help }: { label: string; value: number; help?: string }) {
+function SummaryTile({
+  label,
+  id,
+  value,
+  help,
+  warn = false,
+}: {
+  label: string;
+  id: string;
+  value: number;
+  help?: string;
+  warn?: boolean;
+}) {
   return (
-    <div className="flex flex-col gap-0.5 rounded-lg border bg-card px-4 py-3">
+    <div
+      className={`flex flex-col gap-0.5 rounded-lg border px-4 py-3 ${warn ? 'border-primary bg-primary/20' : 'bg-card'}`}
+    >
       <span className="text-xs font-bold tracking-widest text-muted-foreground uppercase">
         {label}
       </span>
-      <span
-        data-testid={`summary-${label.toLowerCase()}`}
-        className="text-3xl font-black tabular-nums"
-      >
+      <span data-testid={`summary-${id}`} className="text-3xl font-black tabular-nums">
         {formatNumber(value)}
       </span>
       {help && <span className="text-xs text-muted-foreground">{help}</span>}
@@ -97,7 +108,7 @@ export function RifaBloquesPage({ raffleId }: { raffleId: string }) {
 }
 
 function RaffleDetail({ detail }: { detail: RifaDetalle }) {
-  const { rifa, evento, premios, resumen } = detail;
+  const { rifa, evento, resumen } = detail;
   const setState = useSetRaffleStateMutation();
   const [editing, setEditing] = useState(false);
   const closed = rifa.estado === 'cerrada';
@@ -148,11 +159,19 @@ function RaffleDetail({ detail }: { detail: RifaDetalle }) {
         </ToggleGroup>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <SummaryTile label="Premios" value={resumen.premios} />
-        <SummaryTile label="Lugares" value={resumen.lugares} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <SummaryTile label="Premios" id="premios" value={resumen.lugares} />
+        <SummaryTile label="Bloques" id="bloques" value={resumen.bloques} />
+        <SummaryTile label="Bloques sorteados" id="sorteados" value={resumen.sorteados} />
+        <SummaryTile
+          label="Sin asignar"
+          id="sin-asignar"
+          value={resumen.sinAsignar}
+          warn={resumen.sinAsignar > 0}
+        />
         <SummaryTile
           label="Elegibles"
+          id="elegibles"
           value={resumen.elegibles}
           help="presentes que no están excluidos"
         />
@@ -166,7 +185,7 @@ function RaffleDetail({ detail }: { detail: RifaDetalle }) {
         </Alert>
       )}
 
-      <PrizeInventory raffleId={rifa.id} premios={premios} readOnly={closed} />
+      <BlocksWorkspace detail={detail} readOnly={closed} elegibles={resumen.elegibles} />
 
       <RaffleFormDialog
         open={editing}
