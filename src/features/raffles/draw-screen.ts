@@ -1,12 +1,12 @@
 import type {
   AnulacionSorteo,
-  BloqueSorteo,
-  PantallaSorteo,
+  BloqueTombola,
+  PantallaTombola,
   ResultadoSorteo,
 } from '@/types/raffles/raffles.type';
 
 /** El bloque que queda elegido al abrir: el siguiente pendiente (o el primero si no hay). */
-export function initialSelection(data: PantallaSorteo): string | null {
+export function initialSelection(data: PantallaTombola): string | null {
   return (
     data.bloques.find((block) => block.siguiente)?.id ??
     data.bloques.find((block) => block.estado === 'pendiente')?.id ??
@@ -16,14 +16,14 @@ export function initialSelection(data: PantallaSorteo): string | null {
 }
 
 /** Cuántos premios (lugares) tiene el bloque. */
-export function blockPrizeCount(block: BloqueSorteo): number {
+export function blockPrizeCount(block: BloqueTombola): number {
   return block.estado === 'sorteado'
     ? block.ganadores.length
     : block.premios.reduce((sum, premio) => sum + premio.cantidad, 0);
 }
 
 /** `Termo ×2 · Smart TV`: los premios del bloque agrupados, en el orden del inventario. */
-export function summarizePrizes(block: BloqueSorteo): string {
+export function summarizePrizes(block: BloqueTombola): string {
   const source =
     block.estado === 'sorteado' && block.ganadores.length > 0
       ? groupWinnerPrizes(block)
@@ -33,7 +33,7 @@ export function summarizePrizes(block: BloqueSorteo): string {
     .join(' · ');
 }
 
-function groupWinnerPrizes(block: BloqueSorteo): Array<{ nombre: string; cantidad: number }> {
+function groupWinnerPrizes(block: BloqueTombola): Array<{ nombre: string; cantidad: number }> {
   const counts = new Map<string, { nombre: string; cantidad: number }>();
   for (const premio of block.premios)
     counts.set(premio.premioId, { nombre: premio.nombre, cantidad: 0 });
@@ -49,11 +49,11 @@ function groupWinnerPrizes(block: BloqueSorteo): Array<{ nombre: string; cantida
  * Pone el resultado de un sorteo en la pantalla cargada (el bloque pasa a sorteado, con sus
  * ganadores) y recalcula las cifras, sin esperar a volver a pedirla.
  */
-export function applyDrawResult(data: PantallaSorteo, result: ResultadoSorteo): PantallaSorteo {
+export function applyDrawResult(data: PantallaTombola, result: ResultadoSorteo): PantallaTombola {
   const count = result.ganadores.length;
   let firstPendingSeen = false;
-  const bloques = data.bloques.map((block): BloqueSorteo => {
-    const updated: BloqueSorteo =
+  const bloques = data.bloques.map((block): BloqueTombola => {
+    const updated: BloqueTombola =
       block.id === result.bloque.id
         ? {
             ...block,
@@ -76,7 +76,7 @@ export function applyDrawResult(data: PantallaSorteo, result: ResultadoSorteo): 
 }
 
 /** El siguiente bloque pendiente (el que se va a sortear), o `null` si no queda ninguno. */
-export function nextPendingId(data: PantallaSorteo): string | null {
+export function nextPendingId(data: PantallaTombola): string | null {
   return data.bloques.find((block) => block.estado === 'pendiente')?.id ?? null;
 }
 
@@ -84,12 +84,12 @@ export function nextPendingId(data: PantallaSorteo): string | null {
  * Pone la anulación de un sorteo en la pantalla cargada (el bloque vuelve a pendiente, sin
  * ganadores) y recalcula las cifras, sin esperar a volver a pedirla.
  */
-export function applyAnnul(data: PantallaSorteo, result: AnulacionSorteo): PantallaSorteo {
+export function applyAnnul(data: PantallaTombola, result: AnulacionSorteo): PantallaTombola {
   const annulled = data.bloques.find((block) => block.id === result.bloque.id);
   const count = annulled?.ganadores.length ?? 0;
   let firstPendingSeen = false;
-  const bloques = data.bloques.map((block): BloqueSorteo => {
-    const updated: BloqueSorteo =
+  const bloques = data.bloques.map((block): BloqueTombola => {
+    const updated: BloqueTombola =
       block.id === result.bloque.id
         ? { ...block, estado: 'pendiente', sorteadoEn: null, ganadores: [] }
         : block;

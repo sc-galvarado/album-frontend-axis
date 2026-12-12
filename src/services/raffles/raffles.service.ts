@@ -14,16 +14,16 @@ import {
 import type {
   AnulacionSorteo,
   GanadoresEvento,
-  PantallaSorteo,
+  PantallaTombola,
   Premio,
   PremioBody,
   ResultadoSorteo,
-  ResultadosRifa,
-  Rifa,
-  RifaBody,
-  RifaDetalle,
-  RifaEstado,
-  RifaPatchBody,
+  ResultadosSorteo,
+  Sorteo,
+  SorteoBody,
+  SorteoDetalle,
+  SorteoEstado,
+  SorteoPatchBody,
 } from '@/types/raffles/raffles.type';
 
 /** Timeout de la subida de la foto de un premio (hasta 15 MB). */
@@ -31,44 +31,44 @@ export const PRIZE_PHOTO_TIMEOUT = 120_000;
 
 const id = encodeURIComponent;
 
-/** GET /api/eventos/:eventoId/rifas (Admin): de la más nueva a la más vieja. */
-export async function listRaffles(eventoId: string, signal?: AbortSignal): Promise<Rifa[]> {
-  const response = await api.get<unknown>(`/eventos/${id(eventoId)}/rifas`, { signal });
-  return parseApiData(rafflesDataSchema, response).rifas;
+/** GET /api/eventos/:eventoId/sorteos (Admin): del más nuevo al más viejo. */
+export async function listRaffles(eventoId: string, signal?: AbortSignal): Promise<Sorteo[]> {
+  const response = await api.get<unknown>(`/eventos/${id(eventoId)}/sorteos`, { signal });
+  return parseApiData(rafflesDataSchema, response).sorteos;
 }
 
-/** POST /api/eventos/:eventoId/rifas */
-export async function createRaffle(eventoId: string, body: RifaBody): Promise<Rifa> {
-  const response = await api.post<unknown>(`/eventos/${id(eventoId)}/rifas`, body);
-  return parseApiData(raffleDataSchema, response).rifa;
+/** POST /api/eventos/:eventoId/sorteos */
+export async function createRaffle(eventoId: string, body: SorteoBody): Promise<Sorteo> {
+  const response = await api.post<unknown>(`/eventos/${id(eventoId)}/sorteos`, body);
+  return parseApiData(raffleDataSchema, response).sorteo;
 }
 
-/** GET /api/rifas/:rifaId: la rifa con su evento, sus premios en orden y el resumen. */
-export async function getRaffle(raffleId: string, signal?: AbortSignal): Promise<RifaDetalle> {
-  const response = await api.get<unknown>(`/rifas/${id(raffleId)}`, { signal });
+/** GET /api/sorteos/:sorteoId: el sorteo con su evento, sus premios en orden y el resumen. */
+export async function getRaffle(raffleId: string, signal?: AbortSignal): Promise<SorteoDetalle> {
+  const response = await api.get<unknown>(`/sorteos/${id(raffleId)}`, { signal });
   return parseApiData(raffleDetailDataSchema, response);
 }
 
-/** PATCH /api/rifas/:rifaId */
-export async function updateRaffle(raffleId: string, body: RifaPatchBody): Promise<Rifa> {
-  const response = await api.patch<unknown>(`/rifas/${id(raffleId)}`, body);
-  return parseApiData(raffleDataSchema, response).rifa;
+/** PATCH /api/sorteos/:sorteoId */
+export async function updateRaffle(raffleId: string, body: SorteoPatchBody): Promise<Sorteo> {
+  const response = await api.patch<unknown>(`/sorteos/${id(raffleId)}`, body);
+  return parseApiData(raffleDataSchema, response).sorteo;
 }
 
-/** PUT /api/rifas/:rifaId/estado (idempotente). */
-export async function setRaffleState(raffleId: string, estado: RifaEstado): Promise<Rifa> {
-  const response = await api.put<unknown>(`/rifas/${id(raffleId)}/estado`, { estado });
-  return parseApiData(raffleDataSchema, response).rifa;
+/** PUT /api/sorteos/:sorteoId/estado (idempotente). */
+export async function setRaffleState(raffleId: string, estado: SorteoEstado): Promise<Sorteo> {
+  const response = await api.put<unknown>(`/sorteos/${id(raffleId)}/estado`, { estado });
+  return parseApiData(raffleDataSchema, response).sorteo;
 }
 
-/** DELETE /api/rifas/:rifaId: la rifa con sus premios y sus fotos. */
+/** DELETE /api/sorteos/:sorteoId: el sorteo con sus premios y sus fotos. */
 export async function deleteRaffle(raffleId: string): Promise<void> {
-  await api.delete(`/rifas/${id(raffleId)}`);
+  await api.delete(`/sorteos/${id(raffleId)}`);
 }
 
-/** POST /api/rifas/:rifaId/premios: va al final del orden. */
+/** POST /api/sorteos/:sorteoId/premios: va al final del orden. */
 export async function createPrize(raffleId: string, body: PremioBody): Promise<Premio> {
-  const response = await api.post<unknown>(`/rifas/${id(raffleId)}/premios`, body);
+  const response = await api.post<unknown>(`/sorteos/${id(raffleId)}/premios`, body);
   return parseApiData(prizeDataSchema, response).premio;
 }
 
@@ -83,9 +83,9 @@ export async function deletePrize(prizeId: string): Promise<void> {
   await api.delete(`/premios/${id(prizeId)}`);
 }
 
-/** PUT /api/rifas/:rifaId/premios/orden: el orden completo (exactamente los premios de la rifa). */
+/** PUT /api/sorteos/:sorteoId/premios/orden: el orden completo (exactamente los premios del sorteo). */
 export async function reorderPrizes(raffleId: string, premioIds: string[]): Promise<void> {
-  await api.put(`/rifas/${id(raffleId)}/premios/orden`, { premioIds });
+  await api.put(`/sorteos/${id(raffleId)}/premios/orden`, { premioIds });
 }
 
 /** PUT /api/premios/:premioId/foto (multipart, campo `foto`): reemplaza la anterior. */
@@ -105,52 +105,52 @@ export async function deletePrizePhoto(prizeId: string): Promise<Premio> {
   return parseApiData(prizeDataSchema, response).premio;
 }
 
-// --- Bloques y lugares (fase 2): cada operación responde con el detalle completo de la rifa ---
+// --- Bloques y lugares (fase 2): cada operación responde con el detalle completo del sorteo ---
 
-/** POST /api/rifas/:rifaId/bloques/dividir: rearma los bloques pendientes de `tamano` lugares. */
-export async function splitBlocks(raffleId: string, tamano: number): Promise<RifaDetalle> {
-  const response = await api.post<unknown>(`/rifas/${id(raffleId)}/bloques/dividir`, { tamano });
+/** POST /api/sorteos/:sorteoId/bloques/dividir: rearma los bloques pendientes de `tamano` lugares. */
+export async function splitBlocks(raffleId: string, tamano: number): Promise<SorteoDetalle> {
+  const response = await api.post<unknown>(`/sorteos/${id(raffleId)}/bloques/dividir`, { tamano });
   return parseApiData(raffleDetailDataSchema, response);
 }
 
-/** POST /api/rifas/:rifaId/bloques: un bloque vacío al final. */
-export async function createBlock(raffleId: string): Promise<RifaDetalle> {
-  const response = await api.post<unknown>(`/rifas/${id(raffleId)}/bloques`, {});
+/** POST /api/sorteos/:sorteoId/bloques: un bloque vacío al final. */
+export async function createBlock(raffleId: string): Promise<SorteoDetalle> {
+  const response = await api.post<unknown>(`/sorteos/${id(raffleId)}/bloques`, {});
   return parseApiData(raffleDetailDataSchema, response);
 }
 
 /** DELETE /api/bloques/:bloqueId: sus lugares vuelven a sin asignar. */
-export async function deleteBlock(blockId: string): Promise<RifaDetalle> {
+export async function deleteBlock(blockId: string): Promise<SorteoDetalle> {
   const response = await api.delete<unknown>(`/bloques/${id(blockId)}`);
   return parseApiData(raffleDetailDataSchema, response);
 }
 
-/** PUT /api/rifas/:rifaId/bloques/orden: exactamente los bloques pendientes, en el orden nuevo. */
-export async function reorderBlocks(raffleId: string, bloqueIds: string[]): Promise<RifaDetalle> {
-  const response = await api.put<unknown>(`/rifas/${id(raffleId)}/bloques/orden`, { bloqueIds });
+/** PUT /api/sorteos/:sorteoId/bloques/orden: exactamente los bloques pendientes, en el orden nuevo. */
+export async function reorderBlocks(raffleId: string, bloqueIds: string[]): Promise<SorteoDetalle> {
+  const response = await api.put<unknown>(`/sorteos/${id(raffleId)}/bloques/orden`, { bloqueIds });
   return parseApiData(raffleDetailDataSchema, response);
 }
 
 /** PUT /api/lugares/:lugarId/bloque: a un bloque o (con `null`) a sin asignar. */
-export async function moveSlot(slotId: string, bloqueId: string | null): Promise<RifaDetalle> {
+export async function moveSlot(slotId: string, bloqueId: string | null): Promise<SorteoDetalle> {
   const response = await api.put<unknown>(`/lugares/${id(slotId)}/bloque`, { bloqueId });
   return parseApiData(raffleDetailDataSchema, response);
 }
 
 /** DELETE /api/lugares/:lugarId: solo sin asignar; baja la cantidad del premio. */
-export async function deleteSlot(slotId: string): Promise<RifaDetalle> {
+export async function deleteSlot(slotId: string): Promise<SorteoDetalle> {
   const response = await api.delete<unknown>(`/lugares/${id(slotId)}`);
   return parseApiData(raffleDetailDataSchema, response);
 }
 
 // --- Sorteo (fase 3) -------------------------------------------------------------------
 
-/** GET /api/rifas/:rifaId/sorteo: lo que necesita la pantalla de sorteo. */
+/** GET /api/sorteos/:sorteoId/tombola: lo que necesita la tómbola. */
 export async function getDrawScreen(
   raffleId: string,
   signal?: AbortSignal,
-): Promise<PantallaSorteo> {
-  const response = await api.get<unknown>(`/rifas/${id(raffleId)}/sorteo`, { signal });
+): Promise<PantallaTombola> {
+  const response = await api.get<unknown>(`/sorteos/${id(raffleId)}/tombola`, { signal });
   return parseApiData(drawScreenDataSchema, response);
 }
 
@@ -163,7 +163,7 @@ export async function drawBlock(blockId: string): Promise<ResultadoSorteo> {
   return parseApiData(drawResultDataSchema, response);
 }
 
-// --- Resultados y repetir sorteo (fase 4) ------------------------------------------------
+// --- Resultados y volver a sortear (fase 4) ------------------------------------------------
 
 /** POST /api/bloques/:bloqueId/anular: borra los ganadores del bloque y lo deja pendiente. */
 export async function annulBlock(blockId: string): Promise<AnulacionSorteo> {
@@ -171,13 +171,16 @@ export async function annulBlock(blockId: string): Promise<AnulacionSorteo> {
   return parseApiData(annulDataSchema, response);
 }
 
-/** GET /api/rifas/:rifaId/resultados */
-export async function getResults(raffleId: string, signal?: AbortSignal): Promise<ResultadosRifa> {
-  const response = await api.get<unknown>(`/rifas/${id(raffleId)}/resultados`, { signal });
+/** GET /api/sorteos/:sorteoId/resultados */
+export async function getResults(
+  raffleId: string,
+  signal?: AbortSignal,
+): Promise<ResultadosSorteo> {
+  const response = await api.get<unknown>(`/sorteos/${id(raffleId)}/resultados`, { signal });
   return parseApiData(resultsDataSchema, response);
 }
 
-/** GET /api/eventos/:eventoId/ganadores: los ganadores del evento, de todas sus rifas. */
+/** GET /api/eventos/:eventoId/ganadores: los ganadores del evento, de todos sus sorteos. */
 export async function getEventWinners(
   eventoId: string,
   signal?: AbortSignal,

@@ -36,7 +36,7 @@ export async function update(id: string, body: Partial<EventoBody>): Promise<Sav
   return toSaved(parseApiResponse(eventoDataSchema, response));
 }
 
-/** DELETE /api/eventos/:id. 409 si ya tiene participantes, fotos o rifas. */
+/** DELETE /api/eventos/:id. 409 si ya tiene participantes, fotos o sorteos. */
 export async function remove(id: string): Promise<void> {
   await api.delete<unknown>(`/eventos/${id}`);
 }

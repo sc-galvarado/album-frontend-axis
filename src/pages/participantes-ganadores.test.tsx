@@ -12,11 +12,11 @@ import { renderApp } from '@/test/render-app';
 
 const PATH = `/admin/participantes?evento=${MOCK_EVENT_ID}`;
 
-/** Elena (boleto 5) ganó un Smart TV en el bloque 1 de la rifa. */
+/** Elena (boleto 5) ganó un Smart TV en el bloque 1 del sorteo. */
 function seedWinner() {
-  const rifa = seedRaffle(MOCK_EVENT_ID, { nombre: 'Rifa de cierre', estado: 'abierta' });
-  const tv = seedPrize(rifa.id, 'Smart TV', 1);
-  seedDrawnBlock(rifa.id, tv.id, [
+  const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo de cierre', estado: 'abierto' });
+  const tv = seedPrize(sorteo.id, 'Smart TV', 1);
+  seedDrawnBlock(sorteo.id, tv.id, [
     { participantId: MOCK_WINNER_PARTICIPANT_ID, boleto: 5, nombre: 'Elena Cruz' },
   ]);
 }
@@ -45,12 +45,12 @@ describe('/admin/participantes: ganadores', () => {
     expect(screen.queryByTestId('winner-mark')).not.toBeInTheDocument();
   });
 
-  it('la fila del ganador lleva la marca "Ganó · <premio>" con la rifa y el bloque en el tooltip', async () => {
+  it('la fila del ganador lleva la marca "Ganó · <premio>" con el sorteo y el bloque en el tooltip', async () => {
     seedWinner();
     await openList();
     const mark = await within(rowOf('Elena Cruz')).findByTestId('winner-mark');
     expect(mark).toHaveTextContent('Ganó · Smart TV');
-    expect(mark).toHaveAttribute('title', expect.stringContaining('Rifa de cierre · Bloque 1'));
+    expect(mark).toHaveAttribute('title', expect.stringContaining('Sorteo de cierre · Bloque 1'));
     expect(within(rowOf('Ana Torres')).queryByTestId('winner-mark')).not.toBeInTheDocument();
   });
 
@@ -76,7 +76,7 @@ describe('/admin/participantes: ganadores', () => {
     expect(item).not.toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('el filtro Ganadores muestra a los ganadores con su premio, la rifa y el bloque', async () => {
+  it('el filtro Ganadores muestra a los ganadores con su premio, el sorteo y el bloque', async () => {
     seedWinner();
     const user = userEvent.setup();
     const { router } = await openList();
@@ -89,7 +89,7 @@ describe('/admin/participantes: ganadores', () => {
     expect(rows[0]).toHaveTextContent('#005');
     expect(rows[0]).toHaveTextContent('Elena Cruz');
     expect(rows[0]).toHaveTextContent('Ganó · Smart TV');
-    expect(rows[0]).toHaveTextContent('Rifa de cierre · Bloque 1');
+    expect(rows[0]).toHaveTextContent('Sorteo de cierre · Bloque 1');
     expect(screen.queryByText('Ana Torres')).not.toBeInTheDocument();
   });
 

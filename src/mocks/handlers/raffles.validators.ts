@@ -1,13 +1,13 @@
-import type { RifaEstado } from '@/types/raffles/raffles.type';
+import type { SorteoEstado } from '@/types/raffles/raffles.type';
 
-/** Tipos y validaciones mínimas de los mocks de rifas (las del backend, simplificadas). */
+/** Tipos y validaciones mínimas de los mocks de sorteos (las del backend, simplificadas). */
 export interface MockRaffle {
   id: string;
   eventoId: string;
   nombre: string;
   descripcion: string | null;
   fecha: string;
-  estado: RifaEstado;
+  estado: SorteoEstado;
 }
 
 export interface MockPrize {
@@ -61,13 +61,13 @@ export function editarPremio(body: unknown, prize: MockPrize): Result<MockPrize>
   return { value: prize };
 }
 
-export function editarRifa(body: unknown, raffle: MockRaffle): Result<MockRaffle> {
+export function editarSorteo(body: unknown, raffle: MockRaffle): Result<MockRaffle> {
   const data = asRecord(body);
   if (data.nombre !== undefined) {
     const name = typeof data.nombre === 'string' ? data.nombre.trim() : '';
     if (name.length < 3 || name.length > 120) {
       return {
-        error: { path: 'nombre', message: 'Escribí el nombre de la rifa (3 a 120 caracteres).' },
+        error: { path: 'nombre', message: 'Escribí el nombre del sorteo (3 a 120 caracteres).' },
       };
     }
     raffle.nombre = name;

@@ -27,7 +27,7 @@ export function EventoBoletoPage({ slug }: { slug: string }) {
         </div>
       </div>
       <p className="text-center text-sm text-muted-foreground">
-        Es tu número en las rifas del evento.
+        Es tu número en los sorteos del evento.
       </p>
       <Button asChild size="lg" className="w-full">
         <Link to="/evento/$slug/album" params={{ slug }}>

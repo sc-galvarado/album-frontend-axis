@@ -54,7 +54,7 @@ if (!window.matchMedia) {
   });
 }
 
-// jsdom no implementa el canvas (la tómbola y el confeti de la pantalla de sorteo): `getContext`
+// jsdom no implementa el canvas (la tómbola y el confeti de la tómbola): `getContext`
 // devuelve `null` y esos componentes no dibujan nada.
 HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext'];
 

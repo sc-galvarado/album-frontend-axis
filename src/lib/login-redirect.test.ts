@@ -5,9 +5,9 @@ import { DEFAULT_ADMIN_ROUTE, resolveLoginRedirect } from '@/lib/login-redirect'
 describe('resolveLoginRedirect', () => {
   it.each([
     ['/admin/eventos', '/admin/eventos'],
-    ['/admin/rifas/3/bloques?vista=lista', '/admin/rifas/3/bloques?vista=lista'],
+    ['/admin/sorteos/3/bloques?vista=lista', '/admin/sorteos/3/bloques?vista=lista'],
     ['/admin', '/admin'],
-    ['/sorteo/3', '/sorteo/3'],
+    ['/tombola/3', '/tombola/3'],
   ])('acepta la ruta interna %s', (redirect, expected) => {
     expect(resolveLoginRedirect(redirect)).toBe(expected);
   });

@@ -174,7 +174,7 @@ function EventAttendance({ evento, eventos }: { evento: Evento; eventos: Evento[
   const navigate = useNavigate({ from: '/admin/participantes' });
 
   // Ganadores no es un filtro del listado: se arma con los ganadores del evento (de todas sus
-  // rifas). El listado sigue pidiéndose (sin filtro) para el resumen.
+  // sorteos). El listado sigue pidiéndose (sin filtro) para el resumen.
   const showingWinners = estado === 'ganadores';
   const listFilter: ParticipantesFilter = estado === 'ganadores' ? 'todos' : estado;
   const query = useQuery(

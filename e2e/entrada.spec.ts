@@ -74,7 +74,7 @@ test('QR: sin registro, el formulario; al registrarse entra al álbum con su bol
     await expect(page.getByRole('heading', { level: 1, name: 'Tu boleto' })).toBeVisible();
     await expect(page.getByRole('main').getByText('#001', { exact: true })).toBeVisible();
     await expect(page.getByText(name)).toBeVisible();
-    await expect(page.getByText('Es tu número en las rifas del evento.')).toBeVisible();
+    await expect(page.getByText('Es tu número en los sorteos del evento.')).toBeVisible();
 
     // Volver a `/`: el evento aparece en el listado con su boleto.
     await page.goto('/');

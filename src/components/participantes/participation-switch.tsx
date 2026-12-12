@@ -12,7 +12,7 @@ interface ParticipationSwitchProps {
 }
 
 /**
- * "Participa en las rifas": encendido es lo normal y pasa casi inadvertido; "Excluido" se destaca,
+ * "Participa en los sorteos": encendido es lo normal y pasa casi inadvertido; "Excluido" se destaca,
  * con el motivo y la fecha debajo. El switch sigue al dato del servidor: al cancelar el diálogo de
  * exclusión queda encendido.
  */
@@ -41,7 +41,7 @@ export function ParticipationSwitch({
           )}
           aria-hidden
         >
-          {participa ? 'Participa en las rifas' : 'Excluido'}
+          {participa ? 'Participa en los sorteos' : 'Excluido'}
         </span>
       </div>
       {exclusion && (

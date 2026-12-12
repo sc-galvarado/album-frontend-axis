@@ -26,15 +26,15 @@ import {
 import type {
   Premio,
   PremioBody,
-  Rifa,
-  RifaBody,
-  RifaDetalle,
-  RifaEstado,
-  RifaPatchBody,
+  Sorteo,
+  SorteoBody,
+  SorteoDetalle,
+  SorteoEstado,
+  SorteoPatchBody,
 } from '@/types/raffles/raffles.type';
 
 /**
- * Mutaciones de rifas y premios. Cada una actualiza la caché de la rifa y de la lista. Los errores
+ * Mutaciones de sorteos y premios. Cada una actualiza la caché del sorteo y de la lista. Los errores
  * (400, 409, 415) los maneja la pantalla junto al campo o en un diálogo: `showToast: false` apaga el
  * toast global. Un error también vuelve a pedir lo que corresponde (por si cambió por otro lado).
  */
@@ -51,20 +51,20 @@ function refreshDetail(queryClient: QueryClient, raffleId: string) {
   ]);
 }
 
-/** Pone la rifa devuelta por el servidor en el detalle cargado (sin esperar al refetch). */
-function patchDetailRaffle(queryClient: QueryClient, rifa: Rifa) {
-  queryClient.setQueryData<RifaDetalle>(raffleKeys.detail(rifa.id), (current) =>
-    current ? { ...current, rifa } : current,
+/** Pone el sorteo devuelta por el servidor en el detalle cargado (sin esperar al refetch). */
+function patchDetailRaffle(queryClient: QueryClient, sorteo: Sorteo) {
+  queryClient.setQueryData<SorteoDetalle>(raffleKeys.detail(sorteo.id), (current) =>
+    current ? { ...current, sorteo } : current,
   );
 }
 
 export function useCreateRaffleMutation(eventoId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: RifaBody) => createRaffle(eventoId, body),
+    mutationFn: (body: SorteoBody) => createRaffle(eventoId, body),
     meta: QUIET,
     onSuccess: async () => {
-      toast.success('Rifa creada');
+      toast.success('Sorteo creado');
       await refreshLists(queryClient);
     },
   });
@@ -73,12 +73,12 @@ export function useCreateRaffleMutation(eventoId: string) {
 export function useUpdateRaffleMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: RifaPatchBody }) => updateRaffle(id, body),
+    mutationFn: ({ id, body }: { id: string; body: SorteoPatchBody }) => updateRaffle(id, body),
     meta: QUIET,
-    onSuccess: async (rifa) => {
-      toast.success('Rifa actualizada');
-      patchDetailRaffle(queryClient, rifa);
-      await refreshDetail(queryClient, rifa.id);
+    onSuccess: async (sorteo) => {
+      toast.success('Sorteo actualizado');
+      patchDetailRaffle(queryClient, sorteo);
+      await refreshDetail(queryClient, sorteo.id);
     },
     onError: () => refreshLists(queryClient),
   });
@@ -87,11 +87,12 @@ export function useUpdateRaffleMutation() {
 export function useSetRaffleStateMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, estado }: { id: string; estado: RifaEstado }) => setRaffleState(id, estado),
+    mutationFn: ({ id, estado }: { id: string; estado: SorteoEstado }) =>
+      setRaffleState(id, estado),
     meta: QUIET,
-    onSuccess: async (rifa) => {
-      patchDetailRaffle(queryClient, rifa);
-      await refreshDetail(queryClient, rifa.id);
+    onSuccess: async (sorteo) => {
+      patchDetailRaffle(queryClient, sorteo);
+      await refreshDetail(queryClient, sorteo.id);
     },
     onError: () => refreshLists(queryClient),
   });
@@ -103,7 +104,7 @@ export function useDeleteRaffleMutation() {
     mutationFn: (id: string) => deleteRaffle(id),
     meta: QUIET,
     onSuccess: async (_data, id) => {
-      toast.success('Rifa eliminada');
+      toast.success('Sorteo eliminado');
       queryClient.removeQueries({ queryKey: raffleKeys.detail(id) });
       await refreshLists(queryClient);
     },
@@ -153,7 +154,7 @@ function renumbered(premios: Premio[]): Premio[] {
 
 /**
  * Reordenar con ▲▼: el cambio se ve al instante, se manda el orden completo y, si falla, vuelve a
- * como estaba. Al terminar se vuelve a pedir la rifa (el servidor manda).
+ * como estaba. Al terminar se vuelve a pedir el sorteo (el servidor manda).
  */
 export function useReorderPrizesMutation(raffleId: string) {
   const queryClient = useQueryClient();
@@ -162,8 +163,8 @@ export function useReorderPrizesMutation(raffleId: string) {
     meta: QUIET,
     onMutate: async (premioIds) => {
       await queryClient.cancelQueries({ queryKey: raffleKeys.detail(raffleId) });
-      const previous = queryClient.getQueryData<RifaDetalle>(raffleKeys.detail(raffleId));
-      queryClient.setQueryData<RifaDetalle>(raffleKeys.detail(raffleId), (current) => {
+      const previous = queryClient.getQueryData<SorteoDetalle>(raffleKeys.detail(raffleId));
+      queryClient.setQueryData<SorteoDetalle>(raffleKeys.detail(raffleId), (current) => {
         if (!current) return current;
         const byId = new Map(current.premios.map((premio) => [premio.id, premio]));
         const ordered = premioIds.flatMap((id) => byId.get(id) ?? []);
@@ -200,9 +201,9 @@ export function useDeletePrizePhotoMutation(raffleId: string) {
 }
 
 // --- Bloques y lugares (fase 2) ----------------------------------------------------
-// Cada operación responde con el detalle completo de la rifa: reemplaza la caché del detalle.
+// Cada operación responde con el detalle completo del sorteo: reemplaza la caché del detalle.
 
-function replaceDetail(queryClient: QueryClient, raffleId: string, detail: RifaDetalle) {
+function replaceDetail(queryClient: QueryClient, raffleId: string, detail: SorteoDetalle) {
   queryClient.setQueryData(raffleKeys.detail(raffleId), detail);
   return refreshLists(queryClient);
 }
@@ -256,23 +257,23 @@ function optimisticDetail<TVariables>(
   queryClient: QueryClient,
   raffleId: string,
   key: readonly unknown[],
-  change: (detail: RifaDetalle, variables: TVariables) => RifaDetalle,
+  change: (detail: SorteoDetalle, variables: TVariables) => SorteoDetalle,
 ) {
   const detailKey = raffleKeys.detail(raffleId);
   return {
     mutationKey: key,
     onMutate: async (variables: TVariables) => {
       await queryClient.cancelQueries({ queryKey: detailKey });
-      const previous = queryClient.getQueryData<RifaDetalle>(detailKey);
-      queryClient.setQueryData<RifaDetalle>(detailKey, (current) =>
+      const previous = queryClient.getQueryData<SorteoDetalle>(detailKey);
+      queryClient.setQueryData<SorteoDetalle>(detailKey, (current) =>
         current ? change(current, variables) : current,
       );
       return { previous };
     },
-    onError: (_error: unknown, _variables: TVariables, context?: { previous?: RifaDetalle }) => {
+    onError: (_error: unknown, _variables: TVariables, context?: { previous?: SorteoDetalle }) => {
       if (context?.previous) queryClient.setQueryData(detailKey, context.previous);
     },
-    onSuccess: (detail: RifaDetalle) => {
+    onSuccess: (detail: SorteoDetalle) => {
       if (queryClient.isMutating({ mutationKey: key }) <= 1)
         queryClient.setQueryData(detailKey, detail);
     },
@@ -323,7 +324,7 @@ export function useReorderBlocksMutation(raffleId: string) {
 /**
  * Sortear un bloque: el backend elige y guarda a los ganadores; la pantalla solo los muestra.
  * Sin reintentos: un segundo POST nunca puede sortear otra vez (el bloque ya estaría sorteado).
- * El error lo maneja la pantalla de sorteo (mensaje grande en el centro), no el toast.
+ * El error lo maneja la tómbola (mensaje grande en el centro), no el toast.
  */
 export function useDrawBlockMutation(raffleId: string) {
   const queryClient = useQueryClient();
@@ -336,10 +337,10 @@ export function useDrawBlockMutation(raffleId: string) {
 }
 
 /**
- * Repetir el sorteo de un bloque: anula el bloque completo (se borran sus ganadores, que vuelven a
+ * Volver a sortear un bloque: anula el bloque completo (se borran sus ganadores, que vuelven a
  * ser elegibles) y queda pendiente. Se vuelve a pedir todo lo que muestra ganadores: la pantalla de
- * sorteo, el detalle de la rifa, los resultados y los ganadores del evento. El error lo maneja
- * quien llama (un mensaje en la pantalla de sorteo, un toast en el panel).
+ * sorteo, el detalle del sorteo, los resultados y los ganadores del evento. El error lo maneja
+ * quien llama (un mensaje en la tómbola, un toast en el panel).
  */
 export function useAnnulBlockMutation(raffleId: string) {
   const queryClient = useQueryClient();

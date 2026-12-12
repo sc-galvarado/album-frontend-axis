@@ -138,10 +138,10 @@ describe('/admin/login', () => {
   });
 
   it('con éxito vuelve al redirect de la URL', async () => {
-    const { router } = renderApp('/admin/login?redirect=%2Fadmin%2Frifas');
+    const { router } = renderApp('/admin/login?redirect=%2Fadmin%2Fsorteos');
     await fillAndSubmit(MOCK_ADMIN_USERNAME, MOCK_ADMIN_PASSWORD);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Rifas' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/admin/rifas');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sorteos' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin/sorteos');
   });
 
   it('ignora un redirect externo y va a /admin/eventos', async () => {
@@ -154,12 +154,12 @@ describe('/admin/login', () => {
 
   it('si ya hay sesión, salta el formulario y va al redirect', async () => {
     setMockSession(true);
-    const rifa = seedRaffle(MOCK_EVENT_ID, { nombre: 'Rifa de cierre', estado: 'abierta' });
-    const { router } = renderApp(`/admin/login?redirect=%2Fsorteo%2F${rifa.id}`);
+    const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo de cierre', estado: 'abierto' });
+    const { router } = renderApp(`/admin/login?redirect=%2Ftombola%2F${sorteo.id}`);
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Rifa de cierre' }),
+      await screen.findByRole('heading', { level: 1, name: 'Sorteo de cierre' }),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/sorteo/${rifa.id}`);
+    expect(router.state.location.pathname).toBe(`/tombola/${sorteo.id}`);
   });
 
   it('si ya hay sesión y no hay redirect, va a /admin/eventos', async () => {

@@ -1,5 +1,5 @@
-/** Clave de `localStorage` con el último evento que el Admin eligió en las pantallas de rifas. */
-export const LAST_EVENT_KEY = 'album-rifas-evento';
+/** Clave de `localStorage` con el último evento que el Admin eligió en las pantallas de sorteos. */
+export const LAST_EVENT_KEY = 'album-sorteos-evento';
 
 /** El último evento elegido, o `null` (sin almacenamiento o sin valor). */
 export function readLastEvent(): string | null {

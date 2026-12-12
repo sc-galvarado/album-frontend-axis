@@ -1,12 +1,12 @@
-import type { Bloque, Lugar, RifaDetalle } from '@/types/raffles/raffles.type';
+import type { Bloque, Lugar, SorteoDetalle } from '@/types/raffles/raffles.type';
 
 /**
- * Cambios que se ven al instante en el detalle de la rifa (optimistas), antes de que conteste el
+ * Cambios que se ven al instante en el detalle del sorteo (optimistas), antes de que conteste el
  * servidor. Son funciones puras: devuelven un detalle nuevo y no tocan el recibido.
  */
 
 /** Los lugares van agrupados por premio, en el orden del inventario (igual que los manda el servidor). */
-function byInventory(detail: RifaDetalle, slots: Lugar[]): Lugar[] {
+function byInventory(detail: SorteoDetalle, slots: Lugar[]): Lugar[] {
   const position = new Map(detail.premios.map((premio, index) => [premio.id, index]));
   return slots
     .map((slot, index) => ({ slot, index }))
@@ -19,17 +19,17 @@ function byInventory(detail: RifaDetalle, slots: Lugar[]): Lugar[] {
 }
 
 /** Dónde está un lugar: el id del bloque o `null` si está sin asignar. `undefined`: no existe. */
-export function findSlotBlock(detail: RifaDetalle, slotId: string): string | null | undefined {
+export function findSlotBlock(detail: SorteoDetalle, slotId: string): string | null | undefined {
   if (detail.sinAsignar.some((slot) => slot.id === slotId)) return null;
   return detail.bloques.find((block) => block.lugares.some((slot) => slot.id === slotId))?.id;
 }
 
 /** Mueve un lugar a un bloque pendiente o a sin asignar (`null`). */
 export function moveSlotInDetail(
-  detail: RifaDetalle,
+  detail: SorteoDetalle,
   slotId: string,
   targetBlockId: string | null,
-): RifaDetalle {
+): SorteoDetalle {
   const slot =
     detail.sinAsignar.find((item) => item.id === slotId) ??
     detail.bloques.flatMap((block) => block.lugares).find((item) => item.id === slotId);
@@ -60,7 +60,7 @@ export function moveSlotInDetail(
 }
 
 /** Pone los bloques pendientes en el orden dado, después de los sorteados, y renumera. */
-export function reorderBlocksInDetail(detail: RifaDetalle, pendingIds: string[]): RifaDetalle {
+export function reorderBlocksInDetail(detail: SorteoDetalle, pendingIds: string[]): SorteoDetalle {
   const drawn = detail.bloques.filter((block) => block.estado === 'sorteado');
   const byId = new Map(detail.bloques.map((block) => [block.id, block]));
   const pending = pendingIds.flatMap((id) => byId.get(id) ?? []);

@@ -46,8 +46,8 @@ export function EventActions({
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem className={ITEM} asChild>
-          <Link to="/admin/rifas" search={{ evento: evento.id }}>
-            <Gift /> Rifas
+          <Link to="/admin/sorteos" search={{ evento: evento.id }}>
+            <Gift /> Sorteos
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem className={ITEM} asChild>

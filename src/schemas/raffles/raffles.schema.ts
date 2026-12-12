@@ -1,26 +1,26 @@
 /**
- * Esquemas de rifas e inventario (módulo Raffles), armados a partir de
- * `album-backend/docs/prompts/feature-4-fase-1-rifas.md`; el contrato "Feature 4, fase 1: rifas e
+ * Esquemas de sorteos e inventario (módulo Raffles), armados a partir de
+ * `album-backend/docs/prompts/feature-4-fase-1-sorteos.md`; el contrato "Feature 4, fase 1: sorteos e
  * inventario" de `docs/api/contratos.md` es la fuente. Si cambia, se actualiza esta copia y los
  * mocks de src/mocks/handlers/raffles.handlers.ts.
  */
 import { z } from 'zod';
 
-export const RAFFLE_STATES = ['borrador', 'abierta', 'cerrada'] as const;
+export const RAFFLE_STATES = ['borrador', 'abierto', 'cerrado'] as const;
 export const raffleStateSchema = z.enum(RAFFLE_STATES);
 
 export const RAFFLE_STATE_LABELS: Record<(typeof RAFFLE_STATES)[number], string> = {
   borrador: 'Borrador',
-  abierta: 'Abierta',
-  cerrada: 'Cerrada',
+  abierto: 'Abierto',
+  cerrado: 'Cerrado',
 };
 
-export const RAFFLE_NAME_MESSAGE = 'Escribí el nombre de la rifa (3 a 120 caracteres).';
-export const RAFFLE_DATE_MESSAGE = 'Elegí la fecha de la rifa.';
+export const RAFFLE_NAME_MESSAGE = 'Escribí el nombre del sorteo (3 a 120 caracteres).';
+export const RAFFLE_DATE_MESSAGE = 'Elegí la fecha del sorteo.';
 export const PRIZE_NAME_MESSAGE = 'Escribí el nombre del premio (2 a 120 caracteres).';
 export const PRIZE_QUANTITY_MESSAGE = 'La cantidad tiene que ser un número entero entre 1 y 1000.';
 export const PRIZE_MAX_QUANTITY = 1000;
-export const PRIZE_ORDER_MESSAGE = 'Mandá exactamente los premios de la rifa, sin repetir ninguno.';
+export const PRIZE_ORDER_MESSAGE = 'Mandá exactamente los premios del sorteo, sin repetir ninguno.';
 export const PRIZE_PHOTO_FORMATS = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
 const dateSchema = z
@@ -38,19 +38,19 @@ export const raffleDescriptionSchema = z
   .trim()
   .max(500, { message: 'La descripción admite hasta 500 caracteres.' });
 
-/** Body de POST /api/eventos/:eventoId/rifas (`descripcion` y `fecha` opcionales). */
+/** Body de POST /api/eventos/:eventoId/sorteos (`descripcion` y `fecha` opcionales). */
 export const raffleBodySchema = z.object({
   nombre: raffleNameSchema,
   descripcion: raffleDescriptionSchema.optional(),
   fecha: dateSchema.optional(),
 });
 
-/** Body de PATCH /api/rifas/:rifaId (al menos un campo). */
+/** Body de PATCH /api/sorteos/:sorteoId (al menos un campo). */
 export const rafflePatchBodySchema = raffleBodySchema
   .partial()
   .extend({ descripcion: raffleDescriptionSchema.nullable().optional() });
 
-/** Formulario de la rifa: los mismos campos como texto (la descripción vacía es "sin valor"). */
+/** Formulario del sorteo: los mismos campos como texto (la descripción vacía es "sin valor"). */
 export const raffleFormSchema = z.object({
   nombre: raffleNameSchema,
   descripcion: raffleDescriptionSchema,
@@ -69,7 +69,7 @@ export const prizeQuantitySchema = z
   .min(1, { message: PRIZE_QUANTITY_MESSAGE })
   .max(PRIZE_MAX_QUANTITY, { message: PRIZE_QUANTITY_MESSAGE });
 
-/** Body de POST /api/rifas/:rifaId/premios y (parcial) de PATCH /api/premios/:premioId. */
+/** Body de POST /api/sorteos/:sorteoId/premios y (parcial) de PATCH /api/premios/:premioId. */
 export const prizeBodySchema = z.object({ nombre: prizeNameSchema, cantidad: prizeQuantitySchema });
 
 /** Formulario de premio: la cantidad se escribe (y queda) como texto; al mandar se pasa a entero. */
@@ -84,10 +84,10 @@ export const prizeFormSchema = z.object({
     }),
 });
 
-/** Body de PUT /api/rifas/:rifaId/premios/orden: exactamente los premios de la rifa. */
+/** Body de PUT /api/sorteos/:sorteoId/premios/orden: exactamente los premios del sorteo. */
 export const prizeOrderBodySchema = z.object({ premioIds: z.array(z.uuid()) });
 
-/** Body de PUT /api/rifas/:rifaId/estado */
+/** Body de PUT /api/sorteos/:sorteoId/estado */
 export const raffleStateBodySchema = z.object({ estado: raffleStateSchema });
 
 export const raffleSchema = z.object({
@@ -111,10 +111,10 @@ export const prizeSchema = z.object({
   libres: z.number().int().min(0),
 });
 
-/** `data` de GET /api/eventos/:eventoId/rifas */
-export const rafflesDataSchema = z.object({ rifas: z.array(raffleSchema) });
-/** `data` de POST /api/eventos/:eventoId/rifas, PATCH /api/rifas/:rifaId y PUT .../estado */
-export const raffleDataSchema = z.object({ rifa: raffleSchema });
+/** `data` de GET /api/eventos/:eventoId/sorteos */
+export const rafflesDataSchema = z.object({ sorteos: z.array(raffleSchema) });
+/** `data` de POST /api/eventos/:eventoId/sorteos, PATCH /api/sorteos/:sorteoId y PUT .../estado */
+export const raffleDataSchema = z.object({ sorteo: raffleSchema });
 
 export const BLOCK_STATES = ['pendiente', 'sorteado'] as const;
 export const BLOCK_SIZE_MAX = 100;
@@ -143,14 +143,14 @@ export const blockSchema = z.object({
   ganadores: z.array(winnerSchema),
 });
 
-/** Body de POST /api/rifas/:rifaId/bloques/dividir */
+/** Body de POST /api/sorteos/:sorteoId/bloques/dividir */
 export const splitBodySchema = z.object({
   tamano: z.number().int().min(1, BLOCK_SIZE_MESSAGE).max(BLOCK_SIZE_MAX, BLOCK_SIZE_MESSAGE),
 });
 
-/** `data` de GET /api/rifas/:rifaId y de cada operación de bloques y lugares. */
+/** `data` de GET /api/sorteos/:sorteoId y de cada operación de bloques y lugares. */
 export const raffleDetailDataSchema = z.object({
-  rifa: raffleSchema,
+  sorteo: raffleSchema,
   evento: z.object({
     id: z.uuid(),
     nombre: z.string(),
@@ -170,18 +170,18 @@ export const raffleDetailDataSchema = z.object({
   sinAsignar: z.array(slotSchema),
 });
 
-/** `data` de POST /api/rifas/:rifaId/premios, PATCH /api/premios/:premioId y PUT/DELETE .../foto */
+/** `data` de POST /api/sorteos/:sorteoId/premios, PATCH /api/premios/:premioId y PUT/DELETE .../foto */
 export const prizeDataSchema = z.object({ premio: prizeSchema });
 
-/** Search params de `/admin/rifas` (propios del frontend): el evento elegido. */
-export const rifasSearchSchema = z.object({
+/** Search params de `/admin/sorteos` (propios del frontend): el evento elegido. */
+export const sorteosSearchSchema = z.object({
   evento: z.uuid().optional().catch(undefined),
 });
 
 // --- Sorteo (fase 3) -----------------------------------------------------------------------
 // Copia de la sección "Feature 4, fase 3: sorteo" de `docs/api/contratos.md`.
 
-/** Un bloque de la pantalla de sorteo: los premios van agrupados, en el orden del inventario. */
+/** Un bloque de la tómbola: los premios van agrupados, en el orden del inventario. */
 export const drawBlockSchema = z.object({
   id: z.uuid(),
   numero: z.number().int().min(1),
@@ -200,9 +200,9 @@ export const drawBlockSchema = z.object({
   ganadores: z.array(winnerSchema),
 });
 
-/** `data` de GET /api/rifas/:rifaId/sorteo */
+/** `data` de GET /api/sorteos/:sorteoId/tombola */
 export const drawScreenDataSchema = z.object({
-  rifa: z.object({
+  sorteo: z.object({
     id: z.uuid(),
     nombre: z.string(),
     fecha: z.string(),
@@ -227,8 +227,8 @@ export const drawResultDataSchema = z.object({
   elegibles: z.number().int().min(0),
 });
 
-// --- Resultados y repetir sorteo (fase 4) ---------------------------------------------------
-// Copia de la sección "Feature 4, fase 4: resultados y repetir sorteo" de `docs/api/contratos.md`.
+// --- Resultados y volver a sortear (fase 4) ---------------------------------------------------
+// Copia de la sección "Feature 4, fase 4: resultados y volver a sortear" de `docs/api/contratos.md`.
 
 /** `data` de POST /api/bloques/:bloqueId/anular */
 export const annulDataSchema = z.object({
@@ -247,9 +247,9 @@ export const resultBlockSchema = z.object({
   ganadores: z.array(resultWinnerSchema),
 });
 
-/** `data` de GET /api/rifas/:rifaId/resultados */
+/** `data` de GET /api/sorteos/:sorteoId/resultados */
 export const resultsDataSchema = z.object({
-  rifa: z.object({
+  sorteo: z.object({
     id: z.uuid(),
     nombre: z.string(),
     fecha: z.string(),
@@ -270,13 +270,13 @@ export const resultsDataSchema = z.object({
   ),
 });
 
-/** Un ganador de un evento (de cualquiera de sus rifas): lo usa Participantes. */
+/** Un ganador de un evento (de cualquiera de sus sorteos): lo usa Participantes. */
 export const eventWinnerSchema = z.object({
   eventParticipantId: z.uuid(),
   boleto: z.number().int().min(1),
   nombre: z.string(),
   premio: z.object({ id: z.uuid(), nombre: z.string() }),
-  rifa: z.object({ id: z.uuid(), nombre: z.string() }),
+  sorteo: z.object({ id: z.uuid(), nombre: z.string() }),
   bloque: z.object({ id: z.uuid(), numero: z.number().int().min(1) }),
   sorteadoEn: z.string(),
 });

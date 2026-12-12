@@ -8,7 +8,7 @@ import {
   listRaffles,
 } from '@/services/raffles/raffles.service';
 
-/** Query keys de las rifas (único lugar donde se definen). */
+/** Query keys de los sorteos (único lugar donde se definen). */
 export const raffleKeys = {
   all: ['raffles'] as const,
   lists: () => [...raffleKeys.all, 'list'] as const,
@@ -20,7 +20,7 @@ export const raffleKeys = {
   winners: (eventoId: string) => [...raffleKeys.all, 'winners', eventoId] as const,
 };
 
-/** Las rifas de un evento. Un error lo muestra la pantalla (no el toast). */
+/** Los sorteos de un evento. Un error lo muestra la pantalla (no el toast). */
 export function rafflesListOptions(eventoId: string) {
   return queryOptions({
     queryKey: raffleKeys.list(eventoId),
@@ -29,7 +29,7 @@ export function rafflesListOptions(eventoId: string) {
   });
 }
 
-/** Una rifa con su inventario. Un 404 lo maneja la pantalla. */
+/** Un sorteo con su inventario. Un 404 lo maneja la pantalla. */
 export function raffleDetailOptions(raffleId: string) {
   return queryOptions({
     queryKey: raffleKeys.detail(raffleId),
@@ -40,7 +40,7 @@ export function raffleDetailOptions(raffleId: string) {
 }
 
 /**
- * La pantalla de sorteo. Siempre se pide de nuevo al abrir (lo que se proyecta no puede estar viejo)
+ * La tómbola. Siempre se pide de nuevo al abrir (lo que se proyecta no puede estar viejo)
  * y no se renueva sola al volver a la ventana: durante la tómbola no puede cambiar nada.
  */
 export function raffleDrawOptions(raffleId: string) {
@@ -55,7 +55,7 @@ export function raffleDrawOptions(raffleId: string) {
   });
 }
 
-/** Los resultados de una rifa. Siempre al día: se pide de nuevo al abrir. */
+/** Los resultados de un sorteo. Siempre al día: se pide de nuevo al abrir. */
 export function raffleResultsOptions(raffleId: string) {
   return queryOptions({
     queryKey: raffleKeys.results(raffleId),

@@ -4,7 +4,7 @@ import { formatDateTime } from '@/lib/format';
 import { winnerDetail } from '@/lib/raffle-results';
 import type { GanadorEvento } from '@/types/raffles/raffles.type';
 
-/** La marca `Ganó · <premio>` de un ganador, con la rifa y el bloque en el tooltip y debajo. */
+/** La marca `Ganó · <premio>` de un ganador, con el sorteo y el bloque en el tooltip y debajo. */
 export function WinnerMark({ ganador }: { ganador: GanadorEvento }) {
   const detail = winnerDetail(ganador);
   return (

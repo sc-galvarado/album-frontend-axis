@@ -180,7 +180,7 @@ describe('boleto', () => {
     expect(within(screen.getByRole('main')).getByText('#012')).toBeInTheDocument();
     expect(screen.getByText('María López')).toBeInTheDocument();
     expect(screen.getAllByText('Fiesta de fin de año').length).toBeGreaterThan(0);
-    expect(screen.getByText('Es tu número en las rifas del evento.')).toBeInTheDocument();
+    expect(screen.getByText('Es tu número en los sorteos del evento.')).toBeInTheDocument();
     expect(screen.queryByText(/presente|excluid|invitado/i)).not.toBeInTheDocument();
 
     const user = userEvent.setup();

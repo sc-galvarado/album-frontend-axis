@@ -174,7 +174,7 @@ describe('/admin/participantes', () => {
       expect(
         within(ana).getByRole('switch', { name: 'Excluir a Ana Torres del sorteo' }),
       ).toBeChecked();
-      expect(within(ana).getByText('Participa en las rifas')).toBeInTheDocument();
+      expect(within(ana).getByText('Participa en los sorteos')).toBeInTheDocument();
 
       // Presente con hora, y por QR.
       expect(

@@ -65,7 +65,7 @@ export const PARTICIPANT_FILTERS = ['todos', 'invitados', 'presentes', 'excluido
 
 /**
  * Lo que se elige en la pantalla: los filtros del listado más **Ganadores**, que no es del listado
- * sino de `GET /api/eventos/:eventoId/ganadores` (Core no lee las tablas de Rifas).
+ * sino de `GET /api/eventos/:eventoId/ganadores` (Core no lee las tablas de Sorteos).
  */
 export const PARTICIPANT_VIEWS = [...PARTICIPANT_FILTERS, 'ganadores'] as const;
 

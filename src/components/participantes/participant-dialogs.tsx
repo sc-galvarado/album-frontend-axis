@@ -197,7 +197,7 @@ export function ExcludeParticipantDialog({
       title="Excluir del sorteo"
       description={
         participante
-          ? `${participante.persona.name} deja de participar en las rifas de este evento. Escribí el motivo.`
+          ? `${participante.persona.name} deja de participar en los sorteos de este evento. Escribí el motivo.`
           : undefined
       }
     >

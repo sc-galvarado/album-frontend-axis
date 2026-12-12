@@ -1,0 +1,554 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { LogoUnoBadge } from '@/components/brand/logo-uno';
+import { AnnulConfirm } from '@/components/tombola/annul-confirm';
+import { BlocksPanel, WinnersPanel } from '@/components/tombola/draw-panels';
+import { Confetti, type ConfettiBurst } from '@/components/tombola/confetti';
+import { Kbd, RevealOverlay } from '@/components/tombola/reveal-overlay';
+import { Tombola } from '@/components/tombola/tombola';
+import { getApiErrorInfo } from '@/features/axios/helpers/api-error.helper';
+import {
+  applyAnnul,
+  applyDrawResult,
+  blockPrizeCount,
+  initialSelection,
+  nextPendingId,
+  summarizePrizes,
+} from '@/features/raffles/draw-screen';
+import { SPIN_MS, ballOutAt, drumEndsAt, ticketLabel } from '@/features/raffles/draw-timing';
+import { useFullscreen } from '@/hooks/use-fullscreen';
+import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { STAGE_HEIGHT, STAGE_WIDTH, useStageScale } from '@/hooks/use-stage-scale';
+import { formatNumber } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { useAnnulBlockMutation, useDrawBlockMutation } from '@/mutation/raffles/raffles.mutation';
+import { raffleKeys } from '@/queries/raffles/raffles.queries';
+import type { Ganador, PantallaTombola, ResultadoSorteo } from '@/types/raffles/raffles.type';
+
+type Phase =
+  | { kind: 'idle' }
+  | { kind: 'requesting' }
+  | { kind: 'tombola'; blockId: string; numero: number; winners: Ganador[] }
+  | {
+      kind: 'reveal';
+      blockId: string;
+      numero: number;
+      winners: Ganador[];
+      index: number;
+    };
+
+interface Notice {
+  title: string;
+  message: string;
+}
+
+const LOST_UNKNOWN: Notice = {
+  title: 'Se perdió la conexión',
+  message:
+    'No pudimos confirmar el sorteo. Recargá la pantalla para ver si el bloque quedó sorteado.',
+};
+
+const LOST_PENDING: Notice = {
+  title: 'No se sorteó',
+  message: 'El servidor no respondió y el bloque sigue pendiente. Probá de nuevo.',
+};
+
+function isTyping(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
+}
+
+const FORWARD_KEYS = new Set(['ArrowRight', 'PageDown', 'Enter', ' ']);
+const BACK_KEYS = new Set(['ArrowLeft', 'PageUp']);
+
+/**
+ * La tómbola para proyectar: el escenario de 1920 x 1080 escalado a la ventana (o
+ * apilado en el celular), con los bloques, el bloque actual con su tómbola y los ganadores.
+ *
+ * El sorteo lo hace el backend: al apretar Sortear, el resultado ya está guardado y la tómbola
+ * solo muestra lo que devolvió `POST /api/bloques/:id/sortear`. Nunca se reintenta ese POST.
+ */
+export function DrawScreen({
+  data,
+  onReload,
+}: {
+  data: PantallaTombola;
+  /** Vuelve a pedir la pantalla; `null` si falló. */
+  onReload: () => Promise<PantallaTombola | null>;
+}) {
+  const raffleId = data.sorteo.id;
+  const queryClient = useQueryClient();
+  const draw = useDrawBlockMutation(raffleId);
+  const annul = useAnnulBlockMutation(raffleId);
+  const reduced = useReducedMotion();
+  const { fluid, scale } = useStageScale();
+  const root = useRef<HTMLDivElement>(null);
+  const fullscreen = useFullscreen(root);
+
+  const [selectedId, setSelectedId] = useState<string | null>(() => initialSelection(data));
+  const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
+  const [out, setOut] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [lastDrawn, setLastDrawn] = useState<{ numero: number; winners: Ganador[] } | null>(null);
+  const [confirmingAnnul, setConfirmingAnnul] = useState(false);
+  const [burst, setBurst] = useState<ConfettiBurst | null>(null);
+  const [drumRun, setDrumRun] = useState(0);
+  const busy = useRef(false);
+  const result = useRef<ResultadoSorteo | null>(null);
+  const bursts = useRef(0);
+
+  const selected = data.bloques.find((block) => block.id === selectedId) ?? data.bloques[0];
+  const open = data.sorteo.estado === 'abierto';
+  const prizeCount = selected ? blockPrizeCount(selected) : 0;
+  const drawn = selected?.estado === 'sorteado';
+  const idle = phase.kind === 'idle';
+  const canDraw = idle && open && !!selected && !drawn && prizeCount > 0 && !confirmingAnnul;
+  const canAnnul = idle && open && drawn && !confirmingAnnul;
+
+  const confetti = useCallback(
+    (count: number) => {
+      if (reduced) return;
+      bursts.current += 1;
+      setBurst({ id: bursts.current, count });
+    },
+    [reduced],
+  );
+
+  const select = useCallback((id: string) => {
+    setSelectedId(id);
+    setNotice(null);
+  }, []);
+
+  const moveSelection = useCallback(
+    (delta: number) => {
+      if (data.bloques.length === 0) return;
+      const current = data.bloques.findIndex((block) => block.id === selected?.id);
+      const next = (current + delta + data.bloques.length) % data.bloques.length;
+      const block = data.bloques[next];
+      if (block) select(block.id);
+    },
+    [data.bloques, select, selected?.id],
+  );
+
+  /** La respuesta se perdió: se vuelve a pedir la pantalla y, si el bloque quedó sorteado, se revela. */
+  const recover = useCallback(
+    async (blockId: string) => {
+      const fresh = await onReload();
+      const block = fresh?.bloques.find((item) => item.id === blockId);
+      if (block && block.estado === 'sorteado' && block.ganadores.length > 0) {
+        setNotice(null);
+        setPhase({
+          kind: 'reveal',
+          blockId,
+          numero: block.numero,
+          winners: block.ganadores,
+          index: 0,
+        });
+        confetti(block.ganadores.length === 1 ? 260 : 110);
+        return;
+      }
+      busy.current = false;
+      setPhase({ kind: 'idle' });
+      setNotice(fresh ? LOST_PENDING : LOST_UNKNOWN);
+    },
+    [confetti, onReload],
+  );
+
+  const startDraw = useCallback(() => {
+    if (busy.current || !canDraw || !selected) return;
+    busy.current = true;
+    const blockId = selected.id;
+    setNotice(null);
+    setPhase({ kind: 'requesting' });
+    draw.mutate(blockId, {
+      onSuccess: (response) => {
+        result.current = response;
+        const winners = [...response.ganadores].sort((a, b) => a.orden - b.orden);
+        setOut(0);
+        setSpinning(true);
+        setDrumRun((value) => value + 1);
+        setPhase({ kind: 'tombola', blockId, numero: response.bloque.numero, winners });
+      },
+      onError: (error) => {
+        const info = getApiErrorInfo(error);
+        if (info.status === 0) {
+          void recover(blockId);
+          return;
+        }
+        busy.current = false;
+        setPhase({ kind: 'idle' });
+        setNotice({ title: info.title, message: info.message });
+        void onReload();
+      },
+    });
+  }, [canDraw, draw, onReload, recover, selected]);
+
+  // La tómbola: el bombo gira, salen las bolas una tras otra y se abre la revelación.
+  useEffect(() => {
+    if (phase.kind !== 'tombola') return;
+    const total = phase.winners.length;
+    const timers: number[] = [];
+    if (!reduced) timers.push(window.setTimeout(() => setSpinning(false), SPIN_MS));
+    for (let index = 0; index < total; index += 1) {
+      timers.push(window.setTimeout(() => setOut(index + 1), ballOutAt(index, total, reduced)));
+    }
+    timers.push(
+      window.setTimeout(
+        () => {
+          setPhase((current) =>
+            current.kind === 'tombola' ? { ...current, kind: 'reveal', index: 0 } : current,
+          );
+          confetti(total === 1 ? 260 : 110);
+        },
+        drumEndsAt(total, reduced),
+      ),
+    );
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [phase, reduced, confetti]);
+
+  const closeReveal = useCallback(() => {
+    if (phase.kind !== 'reveal') return;
+    let next = data;
+    if (result.current) {
+      next = applyDrawResult(data, result.current);
+      queryClient.setQueryData(raffleKeys.draw(raffleId), next);
+    }
+    result.current = null;
+    setLastDrawn({ numero: phase.numero, winners: phase.winners });
+    setSelectedId(nextPendingId(next) ?? phase.blockId);
+    setPhase({ kind: 'idle' });
+    setOut(0);
+    setDrumRun((value) => value + 1);
+    busy.current = false;
+    void onReload();
+  }, [data, onReload, phase, queryClient, raffleId]);
+
+  /** Volver a sortear el bloque: el backend anula el bloque completo; queda pendiente y elegido. */
+  const confirmAnnul = useCallback(() => {
+    if (!selected || annul.isPending) return;
+    const blockId = selected.id;
+    const numero = selected.numero;
+    annul.mutate(blockId, {
+      onSuccess: (response) => {
+        queryClient.setQueryData(raffleKeys.draw(raffleId), applyAnnul(data, response));
+        setLastDrawn((current) => (current?.numero === numero ? null : current));
+        setSelectedId(blockId);
+        setNotice(null);
+        setConfirmingAnnul(false);
+        void onReload();
+      },
+      onError: (error) => {
+        const info = getApiErrorInfo(error);
+        setConfirmingAnnul(false);
+        setNotice({ title: info.title, message: info.message });
+        void onReload();
+      },
+    });
+  }, [annul, data, onReload, queryClient, raffleId, selected]);
+
+  const step = useCallback(
+    (delta: 1 | -1) => {
+      if (phase.kind !== 'reveal') return;
+      const index = phase.index + delta;
+      if (index < 0) return;
+      if (index >= phase.winners.length) {
+        closeReveal();
+        return;
+      }
+      setPhase({ ...phase, index });
+      if (delta > 0) confetti(index === phase.winners.length - 1 ? 260 : 110);
+    },
+    [closeReveal, confetti, phase],
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
+      if (confirmingAnnul) return; // la confirmación maneja su propio teclado
+      const key = event.key;
+      const known =
+        FORWARD_KEYS.has(key) ||
+        BACK_KEYS.has(key) ||
+        key === 'ArrowUp' ||
+        key === 'ArrowDown' ||
+        key.toLowerCase() === 'f';
+      if (!known) return;
+      event.preventDefault();
+      if (phase.kind === 'requesting' || phase.kind === 'tombola') return; // nada mientras corre
+      if (phase.kind === 'reveal') {
+        if (FORWARD_KEYS.has(key) && !event.repeat) step(1);
+        else if (BACK_KEYS.has(key)) step(-1);
+        return;
+      }
+      if (key.toLowerCase() === 'f') fullscreen.toggle();
+      else if (key === 'ArrowUp') moveSelection(-1);
+      else if (key === 'ArrowDown') moveSelection(1);
+      else if (FORWARD_KEYS.has(key) && !event.repeat) startDraw();
+    };
+    // El Espacio de un botón enfocado hace click al soltarse: se evita para no sortear dos veces.
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key === ' ' && !isTyping(event.target) && !confirmingAnnul) event.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [confirmingAnnul, fullscreen, moveSelection, phase, startDraw, step]);
+
+  // Qué se ve en la lista de ganadores.
+  let winners: Ganador[] = [];
+  let revealedUpTo = -1;
+  let winnersTitle = 'Ganadores';
+  if (phase.kind === 'tombola') {
+    winners = phase.winners.slice(0, out);
+    winnersTitle = `Ganadores · Bloque ${phase.numero}`;
+  } else if (phase.kind === 'reveal') {
+    winners = phase.winners;
+    revealedUpTo = phase.index;
+    winnersTitle = `Ganadores · Bloque ${phase.numero}`;
+  } else if (drawn && selected) {
+    winners = selected.ganadores;
+    revealedUpTo = winners.length;
+    winnersTitle = `Ganadores · Bloque ${selected.numero}`;
+  } else if (lastDrawn) {
+    winners = lastDrawn.winners;
+    revealedUpTo = winners.length;
+    winnersTitle = `Ganadores · Bloque ${lastDrawn.numero}`;
+  }
+  const winnersHint =
+    phase.kind === 'tombola'
+      ? 'Saliendo de la tómbola…'
+      : 'Salen de la lista y no vuelven a participar';
+
+  const exits =
+    phase.kind === 'tombola'
+      ? phase.winners.slice(0, out).map((winner) => ticketLabel(winner.boleto))
+      : phase.kind === 'reveal'
+        ? phase.winners.map((winner) => ticketLabel(winner.boleto))
+        : [];
+  const drumTotal = phase.kind === 'tombola' || phase.kind === 'reveal' ? phase.winners.length : 0;
+
+  let disabledReason: string | null = null;
+  if (!open) {
+    disabledReason = `El sorteo está en ${data.sorteo.estado}. Abrilo desde el panel para sortear.`;
+  } else if (selected && !drawn && prizeCount === 0) {
+    disabledReason = 'Este bloque no tiene premios.';
+  } else if (!selected) {
+    disabledReason = 'No hay bloques. Armalos desde el panel del sorteo.';
+  }
+
+  const buttonLabel = drawn
+    ? 'Sorteado'
+    : phase.kind === 'requesting'
+      ? 'Sorteando…'
+      : 'Sortear bloque';
+
+  const stageStyle = fluid
+    ? undefined
+    : { width: STAGE_WIDTH, height: STAGE_HEIGHT, transform: `scale(${scale})` };
+
+  return (
+    <div
+      ref={root}
+      data-testid="draw-root"
+      data-fluid={fluid ? 'true' : 'false'}
+      className={cn(
+        'group/stage relative w-full bg-noche text-brand-foreground',
+        fluid
+          ? 'min-h-[calc(100svh-var(--env-banner-h))]'
+          : 'flex h-[calc(100svh-var(--env-banner-h))] items-center justify-center overflow-hidden',
+      )}
+    >
+      <div
+        className="relative mx-auto"
+        style={fluid ? undefined : { width: STAGE_WIDTH * scale, height: STAGE_HEIGHT * scale }}
+      >
+        <div
+          data-testid="stage"
+          data-fluid={fluid ? 'true' : 'false'}
+          style={stageStyle}
+          className={cn(
+            'overflow-hidden bg-brand',
+            fluid
+              ? 'relative min-h-[calc(100svh-var(--env-banner-h))] w-full'
+              : 'absolute top-0 left-0 origin-top-left',
+          )}
+        >
+          <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+            <i className="absolute -top-[200px] left-[1380px] h-[900px] w-[520px] -skew-x-[24.5deg] bg-secondary opacity-30" />
+            <i className="absolute top-[620px] -left-[260px] h-[700px] w-[420px] -skew-x-[24.5deg] bg-secondary opacity-30" />
+          </div>
+
+          <header className="relative z-2 flex h-[118px] items-center gap-9 border-b-8 border-brand-accent px-12 group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:flex-wrap group-data-[fluid=true]/stage:gap-x-3.5 group-data-[fluid=true]/stage:gap-y-2.5 group-data-[fluid=true]/stage:border-b-4 group-data-[fluid=true]/stage:px-4 group-data-[fluid=true]/stage:py-3.5">
+            <LogoUnoBadge size="sm" className="size-16 group-data-[fluid=true]/stage:size-11" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[15px] font-bold tracking-[0.32em] text-primary uppercase group-data-[fluid=true]/stage:text-[11px]">
+                Gran sorteo
+              </div>
+              <h1 className="mt-1.5 truncate text-[40px] leading-tight font-black tracking-wide uppercase group-data-[fluid=true]/stage:text-xl">
+                {data.sorteo.nombre}
+              </h1>
+            </div>
+            <div className="flex gap-9 group-data-[fluid=true]/stage:basis-full group-data-[fluid=true]/stage:justify-between group-data-[fluid=true]/stage:gap-2.5">
+              <Stat id="elegibles" label="Participantes" value={data.elegibles} />
+              <Stat id="por-sortear" label="Premios por sortear" value={data.premiosPorSortear} />
+              <Stat id="ganadores" label="Ganadores" value={data.ganadoresTotal} />
+            </div>
+          </header>
+
+          <div className="relative z-1 grid h-[calc(1080px-126px)] grid-cols-[360px_1fr_440px] gap-8 px-10 py-8 group-data-[fluid=true]/stage:flex group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:flex-col group-data-[fluid=true]/stage:gap-3.5 group-data-[fluid=true]/stage:p-3.5">
+            <BlocksPanel
+              blocks={data.bloques}
+              selectedId={selected?.id ?? null}
+              locked={!idle}
+              onSelect={select}
+            />
+
+            <main className="flex min-h-0 flex-col items-center group-data-[fluid=true]/stage:order-first">
+              <div className="h-[150px] text-center group-data-[fluid=true]/stage:mb-1.5 group-data-[fluid=true]/stage:h-auto">
+                <div className="text-base font-bold tracking-[0.3em] text-primary uppercase group-data-[fluid=true]/stage:text-[11px]">
+                  Se sortea
+                </div>
+                <div
+                  data-testid="current-block"
+                  className="mt-2 text-[60px] leading-[1.05] font-black tracking-wide uppercase group-data-[fluid=true]/stage:text-3xl"
+                >
+                  {selected ? `Bloque ${selected.numero}` : 'Sin bloques'}
+                </div>
+                <div className="mx-auto mt-2 max-w-[900px] text-[19px] tracking-wider text-gris-uno group-data-[fluid=true]/stage:text-[13px]">
+                  {selected &&
+                    (drawn
+                      ? 'Este bloque ya se sorteó'
+                      : prizeCount > 0
+                        ? `${prizeCount} premios para ${prizeCount} personas · ${summarizePrizes(selected)}`
+                        : '')}
+                </div>
+              </div>
+
+              <div className="relative h-[640px] w-[1000px] group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:w-full">
+                <Tombola
+                  key={drumRun}
+                  spinning={spinning}
+                  exits={exits}
+                  total={drumTotal}
+                  reduced={reduced}
+                />
+                {notice && (
+                  <div
+                    role="alert"
+                    data-testid="draw-notice"
+                    className="absolute inset-x-[60px] top-1/3 rounded-3xl border-4 border-primary bg-brand p-10 text-center shadow-2xl group-data-[fluid=true]/stage:inset-x-2 group-data-[fluid=true]/stage:p-4"
+                  >
+                    <p className="text-[44px] leading-tight font-black uppercase group-data-[fluid=true]/stage:text-xl">
+                      {notice.title}
+                    </p>
+                    <p className="mt-3 text-[34px] leading-snug group-data-[fluid=true]/stage:text-base">
+                      {notice.message}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-1.5 flex flex-col items-center gap-3 group-data-[fluid=true]/stage:sticky group-data-[fluid=true]/stage:bottom-2.5 group-data-[fluid=true]/stage:z-5 group-data-[fluid=true]/stage:w-full">
+                {disabledReason && (
+                  <p
+                    role="status"
+                    data-testid="draw-disabled-reason"
+                    className="rounded-full bg-black/25 px-5 py-1.5 text-lg text-primary group-data-[fluid=true]/stage:text-sm"
+                  >
+                    {disabledReason}
+                  </p>
+                )}
+                <div className="flex items-center gap-[18px] group-data-[fluid=true]/stage:w-full">
+                  <button
+                    type="button"
+                    data-testid="draw-button"
+                    disabled={!canDraw}
+                    onClick={(event) => {
+                      event.currentTarget.blur();
+                      startDraw();
+                    }}
+                    className="h-[92px] rounded-full bg-primary px-14 text-[34px] font-black tracking-widest text-primary-foreground uppercase shadow-[0_10px_0_rgba(0,0,0,.28),0_18px_30px_rgba(0,0,0,.35)] outline-none focus-visible:ring-4 focus-visible:ring-ring active:translate-y-1.5 disabled:cursor-not-allowed disabled:opacity-60 disabled:grayscale group-data-[fluid=true]/stage:h-16 group-data-[fluid=true]/stage:w-full group-data-[fluid=true]/stage:px-0 group-data-[fluid=true]/stage:text-[22px]"
+                  >
+                    {buttonLabel}
+                  </button>
+                  <span className="text-gris-uno group-data-[fluid=true]/stage:hidden">
+                    <Kbd>Espacio</Kbd>
+                  </span>
+                </div>
+                {drawn && (
+                  <button
+                    type="button"
+                    data-testid="annul-button"
+                    disabled={!canAnnul}
+                    onClick={(event) => {
+                      event.currentTarget.blur();
+                      setConfirmingAnnul(true);
+                    }}
+                    className="h-14 rounded-full border-2 border-brand-foreground px-10 text-[22px] font-bold text-brand-foreground outline-none hover:bg-white/10 focus-visible:ring-4 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 group-data-[fluid=true]/stage:h-12 group-data-[fluid=true]/stage:w-full group-data-[fluid=true]/stage:px-0 group-data-[fluid=true]/stage:text-base"
+                  >
+                    Volver a sortear el bloque
+                  </button>
+                )}
+              </div>
+            </main>
+
+            <WinnersPanel
+              title={winnersTitle}
+              hint={winnersHint}
+              winners={winners}
+              revealedUpTo={revealedUpTo}
+              empty={
+                phase.kind === 'tombola'
+                  ? 'Las bolas están por salir…'
+                  : 'Elegí un bloque y presioná Espacio: se sortean todos sus premios de una vez.'
+              }
+            />
+          </div>
+
+          {phase.kind === 'reveal' && (
+            <RevealOverlay
+              numero={phase.numero}
+              winners={phase.winners}
+              index={phase.index}
+              reduced={reduced}
+              onAdvance={() => step(1)}
+            />
+          )}
+          <Confetti burst={burst} />
+          {confirmingAnnul && selected && (
+            <AnnulConfirm
+              numero={selected.numero}
+              ganadores={selected.ganadores.length}
+              busy={annul.isPending}
+              onConfirm={confirmAnnul}
+              onCancel={() => setConfirmingAnnul(false)}
+            />
+          )}
+        </div>
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {phase.kind === 'tombola' ? 'Sorteando el bloque' : ''}
+      </p>
+    </div>
+  );
+}
+
+function Stat({ id, label, value }: { id: string; label: string; value: number }) {
+  return (
+    <div className="text-right group-data-[fluid=true]/stage:text-left">
+      <b
+        data-testid={`stat-${id}`}
+        className="block text-[46px] leading-none font-black tabular-nums group-data-[fluid=true]/stage:text-2xl"
+      >
+        {formatNumber(value)}
+      </b>
+      <span className="text-sm tracking-[0.14em] text-gris-uno uppercase group-data-[fluid=true]/stage:text-[11px]">
+        {label}
+      </span>
+    </div>
+  );
+}

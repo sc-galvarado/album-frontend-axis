@@ -5,23 +5,23 @@ import { headers } from '@/mocks/handlers/participants.handlers';
 import {
   crearPremio,
   editarPremio,
-  editarRifa,
+  editarSorteo,
   type MockBlock,
   type MockPrize,
   type MockSlot,
   type MockRaffle,
 } from '@/mocks/handlers/raffles.validators';
-import type { Premio, Rifa } from '@/types/raffles/raffles.type';
+import type { Premio, Sorteo } from '@/types/raffles/raffles.type';
 
 /**
- * Handlers de rifas e inventario (feature 4, fase 1), con los ejemplos de
- * `docs/api/contratos.md#feature-4-fase-1-rifas-e-inventario`. Todo en memoria:
- * - rifas por evento (la más nueva primero), alta con la fecha del evento por defecto, edición,
+ * Handlers de sorteos e inventario (feature 4, fase 1), con los ejemplos de
+ * `docs/api/contratos.md#feature-4-fase-1-sorteos-e-inventario`. Todo en memoria:
+ * - sorteos por evento (el más nuevo primero), alta con la fecha del evento por defecto, edición,
  *   estado (idempotente) y baja;
  * - premios con orden 1..n, recompactado al borrar, y `PUT .../orden` que exige exactamente los
- *   premios de la rifa (`400` en `premioIds`);
+ *   premios del sorteo (`400` en `premioIds`);
  * - foto: `PUT` (`415` si no es JPEG, PNG o WebP), `DELETE` y `GET` (una imagen de mentira);
- * - una rifa `cerrada` responde `409 La rifa está cerrada` a todo cambio de datos o inventario.
+ * - un sorteo `cerrado` responde `409 El sorteo está cerrado` a todo cambio de datos o inventario.
  */
 
 export const MOCK_ELEGIBLES = 87;
@@ -33,9 +33,9 @@ export function setMockElegibles(value: number): void {
 }
 
 export const raffleClosedBody = {
-  message: 'Volvé a abrirla para cambiar el inventario.',
+  message: 'Volvé a abrirlo para cambiar el inventario.',
   data: null,
-  title: 'La rifa está cerrada',
+  title: 'El sorteo está cerrado',
   success: false,
   statusCode: 409,
 } as const;
@@ -59,7 +59,7 @@ const unauthorizedBody = {
 const raffleNotFoundBody = {
   message: 'Puede que la hayan eliminado. Actualizá la lista.',
   data: null,
-  title: 'Rifa no encontrada',
+  title: 'Sorteo no encontrada',
   success: false,
   statusCode: 404,
 } as const;
@@ -138,7 +138,7 @@ function uuid(kind: number): string {
   return `00000000-0000-4000-8000-${String(kind).padStart(3, '0')}${String(seq).padStart(9, '0')}`;
 }
 
-/** Siembra una rifa (la más nueva va primero en la lista, como en la API). */
+/** Siembra un sorteo (el más nuevo va primero en la lista, como en la API). */
 export function seedRaffle(
   eventoId: string,
   data: Partial<Pick<MockRaffle, 'nombre' | 'descripcion' | 'fecha' | 'estado'>> = {},
@@ -147,7 +147,7 @@ export function seedRaffle(
   const raffle: MockRaffle = {
     id: uuid(1),
     eventoId,
-    nombre: data.nombre ?? 'Rifa de cierre',
+    nombre: data.nombre ?? 'Sorteo de cierre',
     descripcion: data.descripcion ?? null,
     fecha: data.fecha ?? event?.eventDate ?? '2026-12-20',
     estado: data.estado ?? 'borrador',
@@ -156,7 +156,7 @@ export function seedRaffle(
   return raffle;
 }
 
-/** Siembra un premio al final del orden de la rifa. */
+/** Siembra un premio al final del orden del sorteo. */
 export function seedPrize(
   raffleId: string,
   nombre: string,
@@ -250,7 +250,7 @@ function toPremio(prize: MockPrize): Premio {
   };
 }
 
-function toRifa(raffle: MockRaffle): Rifa {
+function toSorteo(raffle: MockRaffle): Sorteo {
   const own = prizesOf(raffle.id);
   return {
     id: raffle.id,
@@ -276,18 +276,18 @@ function compact(raffleId: string): void {
 
 // --- Handlers -------------------------------------------------------------------
 
-export const listRafflesHandler = http.get('/api/eventos/:eventoId/rifas', ({ params }) => {
+export const listRafflesHandler = http.get('/api/eventos/:eventoId/sorteos', ({ params }) => {
   if (!sessionOpen) return unauthorized();
   const eventoId = String(params.eventoId);
   if (!getEventMock(eventoId))
     return HttpResponse.json(eventNotFoundBody, { status: 404, headers });
-  return ok(200, 'Rifas', 'Rifas del evento.', {
-    rifas: raffles.filter((item) => item.eventoId === eventoId).map(toRifa),
+  return ok(200, 'Sorteos', 'Sorteos del evento.', {
+    sorteos: raffles.filter((item) => item.eventoId === eventoId).map(toSorteo),
   });
 });
 
 export const createRaffleHandler = http.post(
-  '/api/eventos/:eventoId/rifas',
+  '/api/eventos/:eventoId/sorteos',
   async ({ params, request }) => {
     if (!sessionOpen) return unauthorized();
     const eventoId = String(params.eventoId);
@@ -296,7 +296,7 @@ export const createRaffleHandler = http.post(
     const body = (await request.json()) as Record<string, unknown>;
     const nombre = typeof body.nombre === 'string' ? body.nombre.trim() : '';
     if (nombre.length < 3 || nombre.length > 120) {
-      return invalid('nombre', 'Escribí el nombre de la rifa (3 a 120 caracteres).');
+      return invalid('nombre', 'Escribí el nombre del sorteo (3 a 120 caracteres).');
     }
     const raffle = seedRaffle(eventoId, {
       nombre,
@@ -306,7 +306,7 @@ export const createRaffleHandler = http.post(
           : null,
       fecha: typeof body.fecha === 'string' ? body.fecha : event.eventDate,
     });
-    return ok(201, 'Rifa creada', 'La rifa quedó en borrador.', { rifa: toRifa(raffle) });
+    return ok(201, 'Sorteo creado', 'El sorteo quedó en borrador.', { sorteo: toSorteo(raffle) });
   },
 );
 
@@ -317,7 +317,7 @@ function toDetail(raffle: MockRaffle) {
   const firstPending = ownBlocks.find((item) => item.estado === 'pendiente');
   const free = slotsIn(raffle.id, null);
   return {
-    rifa: toRifa(raffle),
+    sorteo: toSorteo(raffle),
     evento: {
       id: raffle.eventoId,
       nombre: event?.name ?? 'Evento',
@@ -346,57 +346,64 @@ function toDetail(raffle: MockRaffle) {
   };
 }
 
-export const getRaffleHandler = http.get('/api/rifas/:rifaId', ({ params }) => {
+export const getRaffleHandler = http.get('/api/sorteos/:sorteoId', ({ params }) => {
   if (!sessionOpen) return unauthorized();
-  const raffle = getMockRaffle(String(params.rifaId));
+  const raffle = getMockRaffle(String(params.sorteoId));
   if (!raffle) return raffleGone();
-  return ok(200, 'Rifa', 'Detalle de la rifa.', toDetail(raffle));
+  return ok(200, 'Sorteo', 'Detalle del sorteo.', toDetail(raffle));
 });
 
-export const updateRaffleHandler = http.patch('/api/rifas/:rifaId', async ({ params, request }) => {
-  if (!sessionOpen) return unauthorized();
-  const raffle = getMockRaffle(String(params.rifaId));
-  if (!raffle) return raffleGone();
-  if (raffle.estado === 'cerrada') return closed();
-  const result = editarRifa(await request.json(), raffle);
-  if (result.error) return invalid(result.error.path, result.error.message);
-  return ok(200, 'Rifa guardada', 'Los cambios quedaron guardados.', { rifa: toRifa(raffle) });
-});
-
-export const setRaffleStateHandler = http.put(
-  '/api/rifas/:rifaId/estado',
+export const updateRaffleHandler = http.patch(
+  '/api/sorteos/:sorteoId',
   async ({ params, request }) => {
     if (!sessionOpen) return unauthorized();
-    const raffle = getMockRaffle(String(params.rifaId));
+    const raffle = getMockRaffle(String(params.sorteoId));
     if (!raffle) return raffleGone();
-    const { estado } = (await request.json()) as { estado?: unknown };
-    if (estado !== 'borrador' && estado !== 'abierta' && estado !== 'cerrada') {
-      return invalid('estado', 'El estado tiene que ser borrador, abierta o cerrada.');
-    }
-    raffle.estado = estado;
-    return ok(200, 'Estado actualizado', `La rifa quedó ${estado}.`, { rifa: toRifa(raffle) });
+    if (raffle.estado === 'cerrado') return closed();
+    const result = editarSorteo(await request.json(), raffle);
+    if (result.error) return invalid(result.error.path, result.error.message);
+    return ok(200, 'Sorteo guardado', 'Los cambios quedaron guardados.', {
+      sorteo: toSorteo(raffle),
+    });
   },
 );
 
-export const deleteRaffleHandler = http.delete('/api/rifas/:rifaId', ({ params }) => {
+export const setRaffleStateHandler = http.put(
+  '/api/sorteos/:sorteoId/estado',
+  async ({ params, request }) => {
+    if (!sessionOpen) return unauthorized();
+    const raffle = getMockRaffle(String(params.sorteoId));
+    if (!raffle) return raffleGone();
+    const { estado } = (await request.json()) as { estado?: unknown };
+    if (estado !== 'borrador' && estado !== 'abierto' && estado !== 'cerrado') {
+      return invalid('estado', 'El estado tiene que ser borrador, abierto o cerrado.');
+    }
+    raffle.estado = estado;
+    return ok(200, 'Estado actualizado', `El sorteo quedó ${estado}.`, {
+      sorteo: toSorteo(raffle),
+    });
+  },
+);
+
+export const deleteRaffleHandler = http.delete('/api/sorteos/:sorteoId', ({ params }) => {
   if (!sessionOpen) return unauthorized();
-  const raffle = getMockRaffle(String(params.rifaId));
+  const raffle = getMockRaffle(String(params.sorteoId));
   if (!raffle) return raffleGone();
-  if (raffle.estado === 'cerrada') return closed();
+  if (raffle.estado === 'cerrado') return closed();
   raffles = raffles.filter((item) => item.id !== raffle.id);
   prizes = prizes.filter((item) => item.raffleId !== raffle.id);
   blocks = blocks.filter((item) => item.raffleId !== raffle.id);
   slots = slots.filter((item) => item.raffleId !== raffle.id);
-  return ok(200, 'Rifa eliminada', 'La rifa se eliminó con su inventario.', null);
+  return ok(200, 'Sorteo eliminado', 'El sorteo se eliminó con su inventario.', null);
 });
 
 export const createPrizeHandler = http.post(
-  '/api/rifas/:rifaId/premios',
+  '/api/sorteos/:sorteoId/premios',
   async ({ params, request }) => {
     if (!sessionOpen) return unauthorized();
-    const raffle = getMockRaffle(String(params.rifaId));
+    const raffle = getMockRaffle(String(params.sorteoId));
     if (!raffle) return raffleGone();
-    if (raffle.estado === 'cerrada') return closed();
+    if (raffle.estado === 'cerrado') return closed();
     const result = crearPremio(await request.json());
     if (result.error) return invalid(result.error.path, result.error.message);
     const prize = seedPrize(raffle.id, result.value.nombre, result.value.cantidad);
@@ -413,7 +420,7 @@ export const updatePrizeHandler = http.patch(
     const prize = prizes.find((item) => item.id === String(params.premioId));
     if (!prize) return prizeGone();
     const raffle = getMockRaffle(prize.raffleId);
-    if (raffle?.estado === 'cerrada') return closed();
+    if (raffle?.estado === 'cerrado') return closed();
     const result = editarPremio(await request.json(), { ...prize });
     if (result.error) return invalid(result.error.path, result.error.message);
     const target = result.value.cantidad;
@@ -443,7 +450,7 @@ export const deletePrizeHandler = http.delete('/api/premios/:premioId', ({ param
   if (!sessionOpen) return unauthorized();
   const prize = prizes.find((item) => item.id === String(params.premioId));
   if (!prize) return prizeGone();
-  if (getMockRaffle(prize.raffleId)?.estado === 'cerrada') return closed();
+  if (getMockRaffle(prize.raffleId)?.estado === 'cerrado') return closed();
   if (
     slots.some(
       (slot) =>
@@ -473,12 +480,12 @@ export const deletePrizeHandler = http.delete('/api/premios/:premioId', ({ param
 export const orderRequests: string[][] = [];
 
 export const reorderPrizesHandler = http.put(
-  '/api/rifas/:rifaId/premios/orden',
+  '/api/sorteos/:sorteoId/premios/orden',
   async ({ params, request }) => {
     if (!sessionOpen) return unauthorized();
-    const raffle = getMockRaffle(String(params.rifaId));
+    const raffle = getMockRaffle(String(params.sorteoId));
     if (!raffle) return raffleGone();
-    if (raffle.estado === 'cerrada') return closed();
+    if (raffle.estado === 'cerrado') return closed();
     const { premioIds } = (await request.json()) as { premioIds?: unknown };
     const own = prizesOf(raffle.id);
     const ids = Array.isArray(premioIds) ? premioIds.map(String) : [];
@@ -488,7 +495,7 @@ export const reorderPrizesHandler = http.put(
       new Set(ids).size === ids.length &&
       own.every((item) => ids.includes(item.id));
     if (!exact)
-      return invalid('premioIds', 'Mandá exactamente los premios de la rifa, sin repetir ninguno.');
+      return invalid('premioIds', 'Mandá exactamente los premios del sorteo, sin repetir ninguno.');
     ids.forEach((id, index) => {
       const prize = own.find((item) => item.id === id);
       if (prize) prize.orden = index + 1;
@@ -507,7 +514,7 @@ export const uploadPrizePhotoHandler = http.put(
     if (!sessionOpen) return unauthorized();
     const prize = prizes.find((item) => item.id === String(params.premioId));
     if (!prize) return prizeGone();
-    if (getMockRaffle(prize.raffleId)?.estado === 'cerrada') return closed();
+    if (getMockRaffle(prize.raffleId)?.estado === 'cerrado') return closed();
     const form = await request.formData().catch(() => null);
     const file = form?.get('foto');
     if (typeof file !== 'object' || file === null || !('type' in file))
@@ -524,7 +531,7 @@ export const deletePrizePhotoHandler = http.delete('/api/premios/:premioId/foto'
   if (!sessionOpen) return unauthorized();
   const prize = prizes.find((item) => item.id === String(params.premioId));
   if (!prize) return prizeGone();
-  if (getMockRaffle(prize.raffleId)?.estado === 'cerrada') return closed();
+  if (getMockRaffle(prize.raffleId)?.estado === 'cerrado') return closed();
   photoVersion.delete(prize.id);
   return ok(200, 'Foto eliminada', 'El premio quedó sin foto.', { premio: toPremio(prize) });
 });
@@ -570,12 +577,12 @@ function conflict(title: string, message: string) {
 export const blockRequests: Array<{ route: string; body: unknown }> = [];
 
 export const splitBlocksHandler = http.post(
-  '/api/rifas/:rifaId/bloques/dividir',
+  '/api/sorteos/:sorteoId/bloques/dividir',
   async ({ params, request }) => {
     if (!sessionOpen) return unauthorized();
-    const raffle = getMockRaffle(String(params.rifaId));
+    const raffle = getMockRaffle(String(params.sorteoId));
     if (!raffle) return raffleGone();
-    if (raffle.estado === 'cerrada') return closed();
+    if (raffle.estado === 'cerrado') return closed();
     const body = (await request.json()) as { tamano?: unknown };
     blockRequests.push({ route: 'dividir', body });
     const size = body.tamano;
@@ -615,11 +622,11 @@ export const splitBlocksHandler = http.post(
   },
 );
 
-export const createBlockHandler = http.post('/api/rifas/:rifaId/bloques', ({ params }) => {
+export const createBlockHandler = http.post('/api/sorteos/:sorteoId/bloques', ({ params }) => {
   if (!sessionOpen) return unauthorized();
-  const raffle = getMockRaffle(String(params.rifaId));
+  const raffle = getMockRaffle(String(params.sorteoId));
   if (!raffle) return raffleGone();
-  if (raffle.estado === 'cerrada') return closed();
+  if (raffle.estado === 'cerrado') return closed();
   blockRequests.push({ route: 'crear', body: null });
   seedBlock(raffle.id);
   return detailOk(raffle, 'Bloque agregado', 'El bloque quedó al final.');
@@ -641,7 +648,7 @@ export const deleteBlockHandler = http.delete('/api/bloques/:bloqueId', ({ param
       { status: 404, headers },
     );
   }
-  if (raffle.estado === 'cerrada') return closed();
+  if (raffle.estado === 'cerrado') return closed();
   if (block.estado === 'sorteado')
     return conflict(
       'El bloque ya se sorteó',
@@ -657,12 +664,12 @@ export const deleteBlockHandler = http.delete('/api/bloques/:bloqueId', ({ param
 });
 
 export const reorderBlocksHandler = http.put(
-  '/api/rifas/:rifaId/bloques/orden',
+  '/api/sorteos/:sorteoId/bloques/orden',
   async ({ params, request }) => {
     if (!sessionOpen) return unauthorized();
-    const raffle = getMockRaffle(String(params.rifaId));
+    const raffle = getMockRaffle(String(params.sorteoId));
     if (!raffle) return raffleGone();
-    if (raffle.estado === 'cerrada') return closed();
+    if (raffle.estado === 'cerrado') return closed();
     const { bloqueIds } = (await request.json()) as { bloqueIds?: unknown };
     const ids = Array.isArray(bloqueIds) ? bloqueIds.map(String) : [];
     blockRequests.push({ route: 'orden', body: ids });
@@ -703,7 +710,7 @@ export const moveSlotHandler = http.put(
         { status: 404, headers },
       );
     }
-    if (raffle.estado === 'cerrada') return closed();
+    if (raffle.estado === 'cerrado') return closed();
     const { bloqueId } = (await request.json()) as { bloqueId?: unknown };
     blockRequests.push({ route: 'mover', body: { lugar: slot.id, bloqueId } });
     const target =
@@ -748,7 +755,7 @@ export const deleteSlotHandler = http.delete('/api/lugares/:lugarId', ({ params 
       { status: 404, headers },
     );
   }
-  if (raffle.estado === 'cerrada') return closed();
+  if (raffle.estado === 'cerrado') return closed();
   if (slot.blockId !== null)
     return conflict(
       'Sacalo del bloque primero',
@@ -864,7 +871,7 @@ function toDrawScreen(raffle: MockRaffle) {
   ).length;
   const won = winnersCount(raffle.id);
   return {
-    rifa: {
+    sorteo: {
       id: raffle.id,
       nombre: raffle.nombre,
       fecha: raffle.fecha,
@@ -905,11 +912,11 @@ function toDrawScreen(raffle: MockRaffle) {
   };
 }
 
-export const getDrawScreenHandler = http.get('/api/rifas/:rifaId/sorteo', ({ params }) => {
+export const getDrawScreenHandler = http.get('/api/sorteos/:sorteoId/tombola', ({ params }) => {
   if (!sessionOpen) return unauthorized();
-  const raffle = getMockRaffle(String(params.rifaId));
+  const raffle = getMockRaffle(String(params.sorteoId));
   if (!raffle) return raffleGone();
-  return ok(200, 'Sorteo', 'Datos de la pantalla de sorteo.', toDrawScreen(raffle));
+  return ok(200, 'Tómbola', 'Datos de la tómbola.', toDrawScreen(raffle));
 });
 
 export const drawBlockHandler = http.post('/api/bloques/:bloqueId/sortear', ({ params }) => {
@@ -929,8 +936,8 @@ export const drawBlockHandler = http.post('/api/bloques/:bloqueId/sortear', ({ p
     );
   }
   drawRequests.push(block.id);
-  if (raffle.estado !== 'abierta')
-    return conflict('La rifa no está abierta', 'Abrila para sortear.');
+  if (raffle.estado !== 'abierto')
+    return conflict('El sorteo no está abierto', 'Abrilo para sortear.');
   if (block.estado !== 'pendiente')
     return conflict(
       'El bloque ya se sorteó',
@@ -996,7 +1003,7 @@ export function seedDrawnBlock(
   return block;
 }
 
-// --- Resultados y repetir sorteo (fase 4) ------------------------------------------------
+// --- Resultados y volver a sortear (fase 4) ------------------------------------------------
 
 export const annulRequests: string[] = [];
 
@@ -1017,12 +1024,12 @@ export const annulBlockHandler = http.post('/api/bloques/:bloqueId/anular', ({ p
     );
   }
   annulRequests.push(block.id);
-  if (raffle.estado !== 'abierta')
-    return conflict('La rifa no está abierta', 'Abrila para sortear.');
+  if (raffle.estado !== 'abierto')
+    return conflict('El sorteo no está abierto', 'Abrilo para sortear.');
   if (block.estado !== 'sorteado')
     return conflict(
       'El bloque no está sorteado',
-      'Solo se puede repetir el sorteo de un bloque sorteado.',
+      'Solo se puede volver a sortear un bloque sorteado.',
     );
   const own = winnersOf(block);
   winners = winners.filter((item) => item.blockId !== block.id);
@@ -1054,7 +1061,7 @@ function toResults(raffle: MockRaffle) {
   const byPrize = prizesOf(raffle.id);
   const won = drawn.reduce((sum, item) => sum + winnersOf(item).length, 0);
   return {
-    rifa: { id: raffle.id, nombre: raffle.nombre, fecha: raffle.fecha, estado: raffle.estado },
+    sorteo: { id: raffle.id, nombre: raffle.nombre, fecha: raffle.fecha, estado: raffle.estado },
     evento: { id: raffle.eventoId, nombre: event?.name ?? 'Evento' },
     totales: {
       premios: raffleSlots.length,
@@ -1081,40 +1088,43 @@ function toResults(raffle: MockRaffle) {
   };
 }
 
-export const getResultsHandler = http.get('/api/rifas/:rifaId/resultados', ({ params }) => {
+export const getResultsHandler = http.get('/api/sorteos/:sorteoId/resultados', ({ params }) => {
   if (!sessionOpen) return unauthorized();
-  const raffle = getMockRaffle(String(params.rifaId));
+  const raffle = getMockRaffle(String(params.sorteoId));
   if (!raffle) return raffleGone();
-  return ok(200, 'Resultados', 'Resultados de la rifa.', toResults(raffle));
+  return ok(200, 'Resultados', 'Resultados del sorteo.', toResults(raffle));
 });
 
-export const getResultsCsvHandler = http.get('/api/rifas/:rifaId/resultados.csv', ({ params }) => {
-  if (!sessionOpen) return unauthorized();
-  const raffle = getMockRaffle(String(params.rifaId));
-  if (!raffle) return raffleGone();
-  const lines = ['bloque,orden,boleto,nombre,identidad,premio,sorteado'];
-  for (const block of toResults(raffle).bloques) {
-    for (const winner of block.ganadores) {
-      lines.push(
-        [
-          block.numero,
-          winner.orden,
-          winner.boleto,
-          winner.nombre,
-          winner.identidad,
-          winner.premio.nombre,
-          block.sorteadoEn,
-        ].join(','),
-      );
+export const getResultsCsvHandler = http.get(
+  '/api/sorteos/:sorteoId/resultados.csv',
+  ({ params }) => {
+    if (!sessionOpen) return unauthorized();
+    const raffle = getMockRaffle(String(params.sorteoId));
+    if (!raffle) return raffleGone();
+    const lines = ['bloque,orden,boleto,nombre,identidad,premio,sorteado'];
+    for (const block of toResults(raffle).bloques) {
+      for (const winner of block.ganadores) {
+        lines.push(
+          [
+            block.numero,
+            winner.orden,
+            winner.boleto,
+            winner.nombre,
+            winner.identidad,
+            winner.premio.nombre,
+            block.sorteadoEn,
+          ].join(','),
+        );
+      }
     }
-  }
-  return new HttpResponse(`\uFEFF${lines.join('\n')}\n`, {
-    headers: {
-      'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="rifa-resultados.csv"',
-    },
-  });
-});
+    return new HttpResponse(`\uFEFF${lines.join('\n')}\n`, {
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="sorteo-resultados.csv"',
+      },
+    });
+  },
+);
 
 export const getEventWinnersHandler = http.get('/api/eventos/:eventoId/ganadores', ({ params }) => {
   if (!sessionOpen) return unauthorized();
@@ -1134,7 +1144,7 @@ export const getEventWinnersHandler = http.get('/api/eventos/:eventoId/ganadores
               boleto: winner.boleto,
               nombre: winner.nombre,
               premio: { id: winner.prizeId, nombre: prize?.nombre ?? 'Premio' },
-              rifa: { id: raffle.id, nombre: raffle.nombre },
+              sorteo: { id: raffle.id, nombre: raffle.nombre },
               bloque: {
                 id: block.id,
                 numero: blocksOf(raffle.id).findIndex((item) => item.id === block.id) + 1,
@@ -1144,7 +1154,7 @@ export const getEventWinnersHandler = http.get('/api/eventos/:eventoId/ganadores
           }),
         ),
     );
-  return ok(200, 'Ganadores del evento', 'Ganadores de todas las rifas del evento.', {
+  return ok(200, 'Ganadores del evento', 'Ganadores de todos los sorteos del evento.', {
     ganadores: list,
     total: list.length,
   });

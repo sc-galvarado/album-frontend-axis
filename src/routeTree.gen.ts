@@ -10,14 +10,14 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as SorteoRouteImport } from './routes/_sorteo'
+import { Route as TombolaRouteImport } from './routes/_tombola'
 import { Route as EstadoRouteImport } from './routes/estado'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminPanelRouteImport } from './routes/admin/_panel'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
 import { Route as EventoSlugRouteRouteImport } from './routes/evento/$slug/route'
 import { Route as FPhotoIdRouteImport } from './routes/f/$photoId'
-import { Route as SorteoSorteoRifaIdRouteImport } from './routes/_sorteo/sorteo/$rifaId'
+import { Route as TombolaTombolaSorteoIdRouteImport } from './routes/_tombola/tombola/$sorteoId'
 import { Route as AdminPanelContactosRouteImport } from './routes/admin/_panel/contactos'
 import { Route as AdminPanelParticipantesRouteImport } from './routes/admin/_panel/participantes'
 import { Route as AdminPresentacionIdRouteImport } from './routes/admin/presentacion/$id'
@@ -27,18 +27,18 @@ import { Route as EventoSlugBoletoRouteImport } from './routes/evento/$slug/bole
 import { Route as EventoSlugSubirRouteImport } from './routes/evento/$slug/subir'
 import { Route as EventoSlugPresentacionRouteImport } from './routes/evento_/$slug_/presentacion'
 import { Route as AdminPanelEventosIndexRouteImport } from './routes/admin/_panel/eventos/index'
-import { Route as AdminPanelRifasIndexRouteImport } from './routes/admin/_panel/rifas/index'
+import { Route as AdminPanelSorteosIndexRouteImport } from './routes/admin/_panel/sorteos/index'
 import { Route as AdminPanelEventosIdFotosRouteImport } from './routes/admin/_panel/eventos/$id.fotos'
-import { Route as AdminPanelRifasIdBloquesRouteImport } from './routes/admin/_panel/rifas/$id.bloques'
-import { Route as AdminPanelRifasIdResultadosRouteImport } from './routes/admin/_panel/rifas/$id.resultados'
+import { Route as AdminPanelSorteosIdBloquesRouteImport } from './routes/admin/_panel/sorteos/$id.bloques'
+import { Route as AdminPanelSorteosIdResultadosRouteImport } from './routes/admin/_panel/sorteos/$id.resultados'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SorteoRoute = SorteoRouteImport.update({
-  id: '/_sorteo',
+const TombolaRoute = TombolaRouteImport.update({
+  id: '/_tombola',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EstadoRoute = EstadoRouteImport.update({
@@ -71,10 +71,10 @@ const FPhotoIdRoute = FPhotoIdRouteImport.update({
   path: '/f/$photoId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SorteoSorteoRifaIdRoute = SorteoSorteoRifaIdRouteImport.update({
-  id: '/sorteo/$rifaId',
-  path: '/sorteo/$rifaId',
-  getParentRoute: () => SorteoRoute,
+const TombolaTombolaSorteoIdRoute = TombolaTombolaSorteoIdRouteImport.update({
+  id: '/tombola/$sorteoId',
+  path: '/tombola/$sorteoId',
+  getParentRoute: () => TombolaRoute,
 } as any)
 const AdminPanelContactosRoute = AdminPanelContactosRouteImport.update({
   id: '/contactos',
@@ -121,9 +121,9 @@ const AdminPanelEventosIndexRoute = AdminPanelEventosIndexRouteImport.update({
   path: '/eventos/',
   getParentRoute: () => AdminPanelRoute,
 } as any)
-const AdminPanelRifasIndexRoute = AdminPanelRifasIndexRouteImport.update({
-  id: '/rifas/',
-  path: '/rifas/',
+const AdminPanelSorteosIndexRoute = AdminPanelSorteosIndexRouteImport.update({
+  id: '/sorteos/',
+  path: '/sorteos/',
   getParentRoute: () => AdminPanelRoute,
 } as any)
 const AdminPanelEventosIdFotosRoute =
@@ -132,16 +132,16 @@ const AdminPanelEventosIdFotosRoute =
     path: '/eventos/$id/fotos',
     getParentRoute: () => AdminPanelRoute,
   } as any)
-const AdminPanelRifasIdBloquesRoute =
-  AdminPanelRifasIdBloquesRouteImport.update({
-    id: '/rifas/$id/bloques',
-    path: '/rifas/$id/bloques',
+const AdminPanelSorteosIdBloquesRoute =
+  AdminPanelSorteosIdBloquesRouteImport.update({
+    id: '/sorteos/$id/bloques',
+    path: '/sorteos/$id/bloques',
     getParentRoute: () => AdminPanelRoute,
   } as any)
-const AdminPanelRifasIdResultadosRoute =
-  AdminPanelRifasIdResultadosRouteImport.update({
-    id: '/rifas/$id/resultados',
-    path: '/rifas/$id/resultados',
+const AdminPanelSorteosIdResultadosRoute =
+  AdminPanelSorteosIdResultadosRouteImport.update({
+    id: '/sorteos/$id/resultados',
+    path: '/sorteos/$id/resultados',
     getParentRoute: () => AdminPanelRoute,
   } as any)
 
@@ -153,7 +153,7 @@ export interface FileRoutesByFullPath {
   '/admin/login': typeof AdminLoginRoute
   '/f/$photoId': typeof FPhotoIdRoute
   '/admin/': typeof AdminIndexRoute
-  '/sorteo/$rifaId': typeof SorteoSorteoRifaIdRoute
+  '/tombola/$sorteoId': typeof TombolaTombolaSorteoIdRoute
   '/admin/contactos': typeof AdminPanelContactosRoute
   '/admin/participantes': typeof AdminPanelParticipantesRoute
   '/admin/presentacion/$id': typeof AdminPresentacionIdRoute
@@ -163,10 +163,10 @@ export interface FileRoutesByFullPath {
   '/evento/$slug/presentacion': typeof EventoSlugPresentacionRoute
   '/evento/$slug/': typeof EventoSlugIndexRoute
   '/admin/eventos/': typeof AdminPanelEventosIndexRoute
-  '/admin/rifas/': typeof AdminPanelRifasIndexRoute
+  '/admin/sorteos/': typeof AdminPanelSorteosIndexRoute
   '/admin/eventos/$id/fotos': typeof AdminPanelEventosIdFotosRoute
-  '/admin/rifas/$id/bloques': typeof AdminPanelRifasIdBloquesRoute
-  '/admin/rifas/$id/resultados': typeof AdminPanelRifasIdResultadosRoute
+  '/admin/sorteos/$id/bloques': typeof AdminPanelSorteosIdBloquesRoute
+  '/admin/sorteos/$id/resultados': typeof AdminPanelSorteosIdResultadosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -174,7 +174,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/admin/login': typeof AdminLoginRoute
   '/f/$photoId': typeof FPhotoIdRoute
-  '/sorteo/$rifaId': typeof SorteoSorteoRifaIdRoute
+  '/tombola/$sorteoId': typeof TombolaTombolaSorteoIdRoute
   '/admin/contactos': typeof AdminPanelContactosRoute
   '/admin/participantes': typeof AdminPanelParticipantesRoute
   '/admin/presentacion/$id': typeof AdminPresentacionIdRoute
@@ -184,22 +184,22 @@ export interface FileRoutesByTo {
   '/evento/$slug/presentacion': typeof EventoSlugPresentacionRoute
   '/evento/$slug': typeof EventoSlugIndexRoute
   '/admin/eventos': typeof AdminPanelEventosIndexRoute
-  '/admin/rifas': typeof AdminPanelRifasIndexRoute
+  '/admin/sorteos': typeof AdminPanelSorteosIndexRoute
   '/admin/eventos/$id/fotos': typeof AdminPanelEventosIdFotosRoute
-  '/admin/rifas/$id/bloques': typeof AdminPanelRifasIdBloquesRoute
-  '/admin/rifas/$id/resultados': typeof AdminPanelRifasIdResultadosRoute
+  '/admin/sorteos/$id/bloques': typeof AdminPanelSorteosIdBloquesRoute
+  '/admin/sorteos/$id/resultados': typeof AdminPanelSorteosIdResultadosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/_sorteo': typeof SorteoRouteWithChildren
+  '/_tombola': typeof TombolaRouteWithChildren
   '/estado': typeof EstadoRoute
   '/evento/$slug': typeof EventoSlugRouteRouteWithChildren
   '/admin/_panel': typeof AdminPanelRouteWithChildren
   '/admin/login': typeof AdminLoginRoute
   '/f/$photoId': typeof FPhotoIdRoute
   '/admin/': typeof AdminIndexRoute
-  '/_sorteo/sorteo/$rifaId': typeof SorteoSorteoRifaIdRoute
+  '/_tombola/tombola/$sorteoId': typeof TombolaTombolaSorteoIdRoute
   '/admin/_panel/contactos': typeof AdminPanelContactosRoute
   '/admin/_panel/participantes': typeof AdminPanelParticipantesRoute
   '/admin/presentacion/$id': typeof AdminPresentacionIdRoute
@@ -209,10 +209,10 @@ export interface FileRoutesById {
   '/evento_/$slug_/presentacion': typeof EventoSlugPresentacionRoute
   '/evento/$slug/': typeof EventoSlugIndexRoute
   '/admin/_panel/eventos/': typeof AdminPanelEventosIndexRoute
-  '/admin/_panel/rifas/': typeof AdminPanelRifasIndexRoute
+  '/admin/_panel/sorteos/': typeof AdminPanelSorteosIndexRoute
   '/admin/_panel/eventos/$id/fotos': typeof AdminPanelEventosIdFotosRoute
-  '/admin/_panel/rifas/$id/bloques': typeof AdminPanelRifasIdBloquesRoute
-  '/admin/_panel/rifas/$id/resultados': typeof AdminPanelRifasIdResultadosRoute
+  '/admin/_panel/sorteos/$id/bloques': typeof AdminPanelSorteosIdBloquesRoute
+  '/admin/_panel/sorteos/$id/resultados': typeof AdminPanelSorteosIdResultadosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -224,7 +224,7 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/f/$photoId'
     | '/admin/'
-    | '/sorteo/$rifaId'
+    | '/tombola/$sorteoId'
     | '/admin/contactos'
     | '/admin/participantes'
     | '/admin/presentacion/$id'
@@ -234,10 +234,10 @@ export interface FileRouteTypes {
     | '/evento/$slug/presentacion'
     | '/evento/$slug/'
     | '/admin/eventos/'
-    | '/admin/rifas/'
+    | '/admin/sorteos/'
     | '/admin/eventos/$id/fotos'
-    | '/admin/rifas/$id/bloques'
-    | '/admin/rifas/$id/resultados'
+    | '/admin/sorteos/$id/bloques'
+    | '/admin/sorteos/$id/resultados'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -245,7 +245,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/login'
     | '/f/$photoId'
-    | '/sorteo/$rifaId'
+    | '/tombola/$sorteoId'
     | '/admin/contactos'
     | '/admin/participantes'
     | '/admin/presentacion/$id'
@@ -255,21 +255,21 @@ export interface FileRouteTypes {
     | '/evento/$slug/presentacion'
     | '/evento/$slug'
     | '/admin/eventos'
-    | '/admin/rifas'
+    | '/admin/sorteos'
     | '/admin/eventos/$id/fotos'
-    | '/admin/rifas/$id/bloques'
-    | '/admin/rifas/$id/resultados'
+    | '/admin/sorteos/$id/bloques'
+    | '/admin/sorteos/$id/resultados'
   id:
     | '__root__'
     | '/'
-    | '/_sorteo'
+    | '/_tombola'
     | '/estado'
     | '/evento/$slug'
     | '/admin/_panel'
     | '/admin/login'
     | '/f/$photoId'
     | '/admin/'
-    | '/_sorteo/sorteo/$rifaId'
+    | '/_tombola/tombola/$sorteoId'
     | '/admin/_panel/contactos'
     | '/admin/_panel/participantes'
     | '/admin/presentacion/$id'
@@ -279,15 +279,15 @@ export interface FileRouteTypes {
     | '/evento_/$slug_/presentacion'
     | '/evento/$slug/'
     | '/admin/_panel/eventos/'
-    | '/admin/_panel/rifas/'
+    | '/admin/_panel/sorteos/'
     | '/admin/_panel/eventos/$id/fotos'
-    | '/admin/_panel/rifas/$id/bloques'
-    | '/admin/_panel/rifas/$id/resultados'
+    | '/admin/_panel/sorteos/$id/bloques'
+    | '/admin/_panel/sorteos/$id/resultados'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  SorteoRoute: typeof SorteoRouteWithChildren
+  TombolaRoute: typeof TombolaRouteWithChildren
   EstadoRoute: typeof EstadoRoute
   EventoSlugRouteRoute: typeof EventoSlugRouteRouteWithChildren
   AdminPanelRoute: typeof AdminPanelRouteWithChildren
@@ -307,11 +307,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_sorteo': {
-      id: '/_sorteo'
+    '/_tombola': {
+      id: '/_tombola'
       path: ''
       fullPath: '/'
-      preLoaderRoute: typeof SorteoRouteImport
+      preLoaderRoute: typeof TombolaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/estado': {
@@ -356,12 +356,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FPhotoIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_sorteo/sorteo/$rifaId': {
-      id: '/_sorteo/sorteo/$rifaId'
-      path: '/sorteo/$rifaId'
-      fullPath: '/sorteo/$rifaId'
-      preLoaderRoute: typeof SorteoSorteoRifaIdRouteImport
-      parentRoute: typeof SorteoRoute
+    '/_tombola/tombola/$sorteoId': {
+      id: '/_tombola/tombola/$sorteoId'
+      path: '/tombola/$sorteoId'
+      fullPath: '/tombola/$sorteoId'
+      preLoaderRoute: typeof TombolaTombolaSorteoIdRouteImport
+      parentRoute: typeof TombolaRoute
     }
     '/admin/_panel/contactos': {
       id: '/admin/_panel/contactos'
@@ -426,11 +426,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPanelEventosIndexRouteImport
       parentRoute: typeof AdminPanelRoute
     }
-    '/admin/_panel/rifas/': {
-      id: '/admin/_panel/rifas/'
-      path: '/rifas'
-      fullPath: '/admin/rifas/'
-      preLoaderRoute: typeof AdminPanelRifasIndexRouteImport
+    '/admin/_panel/sorteos/': {
+      id: '/admin/_panel/sorteos/'
+      path: '/sorteos'
+      fullPath: '/admin/sorteos/'
+      preLoaderRoute: typeof AdminPanelSorteosIndexRouteImport
       parentRoute: typeof AdminPanelRoute
     }
     '/admin/_panel/eventos/$id/fotos': {
@@ -440,33 +440,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPanelEventosIdFotosRouteImport
       parentRoute: typeof AdminPanelRoute
     }
-    '/admin/_panel/rifas/$id/bloques': {
-      id: '/admin/_panel/rifas/$id/bloques'
-      path: '/rifas/$id/bloques'
-      fullPath: '/admin/rifas/$id/bloques'
-      preLoaderRoute: typeof AdminPanelRifasIdBloquesRouteImport
+    '/admin/_panel/sorteos/$id/bloques': {
+      id: '/admin/_panel/sorteos/$id/bloques'
+      path: '/sorteos/$id/bloques'
+      fullPath: '/admin/sorteos/$id/bloques'
+      preLoaderRoute: typeof AdminPanelSorteosIdBloquesRouteImport
       parentRoute: typeof AdminPanelRoute
     }
-    '/admin/_panel/rifas/$id/resultados': {
-      id: '/admin/_panel/rifas/$id/resultados'
-      path: '/rifas/$id/resultados'
-      fullPath: '/admin/rifas/$id/resultados'
-      preLoaderRoute: typeof AdminPanelRifasIdResultadosRouteImport
+    '/admin/_panel/sorteos/$id/resultados': {
+      id: '/admin/_panel/sorteos/$id/resultados'
+      path: '/sorteos/$id/resultados'
+      fullPath: '/admin/sorteos/$id/resultados'
+      preLoaderRoute: typeof AdminPanelSorteosIdResultadosRouteImport
       parentRoute: typeof AdminPanelRoute
     }
   }
 }
 
-interface SorteoRouteChildren {
-  SorteoSorteoRifaIdRoute: typeof SorteoSorteoRifaIdRoute
+interface TombolaRouteChildren {
+  TombolaTombolaSorteoIdRoute: typeof TombolaTombolaSorteoIdRoute
 }
 
-const SorteoRouteChildren: SorteoRouteChildren = {
-  SorteoSorteoRifaIdRoute: SorteoSorteoRifaIdRoute,
+const TombolaRouteChildren: TombolaRouteChildren = {
+  TombolaTombolaSorteoIdRoute: TombolaTombolaSorteoIdRoute,
 }
 
-const SorteoRouteWithChildren =
-  SorteoRoute._addFileChildren(SorteoRouteChildren)
+const TombolaRouteWithChildren =
+  TombolaRoute._addFileChildren(TombolaRouteChildren)
 
 interface EventoSlugRouteRouteChildren {
   EventoSlugAlbumRoute: typeof EventoSlugAlbumRoute
@@ -490,20 +490,20 @@ interface AdminPanelRouteChildren {
   AdminPanelContactosRoute: typeof AdminPanelContactosRoute
   AdminPanelParticipantesRoute: typeof AdminPanelParticipantesRoute
   AdminPanelEventosIndexRoute: typeof AdminPanelEventosIndexRoute
-  AdminPanelRifasIndexRoute: typeof AdminPanelRifasIndexRoute
+  AdminPanelSorteosIndexRoute: typeof AdminPanelSorteosIndexRoute
   AdminPanelEventosIdFotosRoute: typeof AdminPanelEventosIdFotosRoute
-  AdminPanelRifasIdBloquesRoute: typeof AdminPanelRifasIdBloquesRoute
-  AdminPanelRifasIdResultadosRoute: typeof AdminPanelRifasIdResultadosRoute
+  AdminPanelSorteosIdBloquesRoute: typeof AdminPanelSorteosIdBloquesRoute
+  AdminPanelSorteosIdResultadosRoute: typeof AdminPanelSorteosIdResultadosRoute
 }
 
 const AdminPanelRouteChildren: AdminPanelRouteChildren = {
   AdminPanelContactosRoute: AdminPanelContactosRoute,
   AdminPanelParticipantesRoute: AdminPanelParticipantesRoute,
   AdminPanelEventosIndexRoute: AdminPanelEventosIndexRoute,
-  AdminPanelRifasIndexRoute: AdminPanelRifasIndexRoute,
+  AdminPanelSorteosIndexRoute: AdminPanelSorteosIndexRoute,
   AdminPanelEventosIdFotosRoute: AdminPanelEventosIdFotosRoute,
-  AdminPanelRifasIdBloquesRoute: AdminPanelRifasIdBloquesRoute,
-  AdminPanelRifasIdResultadosRoute: AdminPanelRifasIdResultadosRoute,
+  AdminPanelSorteosIdBloquesRoute: AdminPanelSorteosIdBloquesRoute,
+  AdminPanelSorteosIdResultadosRoute: AdminPanelSorteosIdResultadosRoute,
 }
 
 const AdminPanelRouteWithChildren = AdminPanelRoute._addFileChildren(
@@ -512,7 +512,7 @@ const AdminPanelRouteWithChildren = AdminPanelRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  SorteoRoute: SorteoRouteWithChildren,
+  TombolaRoute: TombolaRouteWithChildren,
   EstadoRoute: EstadoRoute,
   EventoSlugRouteRoute: EventoSlugRouteRouteWithChildren,
   AdminPanelRoute: AdminPanelRouteWithChildren,

@@ -80,7 +80,7 @@ export function resetEventsMock(): void {
   sessionOpen = true;
 }
 
-/** Un evento del mock por id (lo usan los mocks de rifas para la fecha y el nombre). */
+/** Un evento del mock por id (lo usan los mocks de sorteos para la fecha y el nombre). */
 export function getEventMock(id: string): Evento | undefined {
   return eventos.find((item) => item.id === id);
 }
@@ -211,7 +211,7 @@ export const deleteEventHandler = http.delete('/api/eventos/:id', ({ params }) =
   const found = eventos.find((item) => item.id === params.id);
   if (!found) return notFound();
   if (found.id === MOCK_EVENT_WITH_DATA_ID) {
-    return fail(409, 'No se puede eliminar', 'El evento ya tiene participantes, fotos o rifas.');
+    return fail(409, 'No se puede eliminar', 'El evento ya tiene participantes, fotos o sorteos.');
   }
   eventos = eventos.filter((item) => item.id !== found.id);
   return ok(200, 'Evento eliminado', 'Evento eliminado.', null);

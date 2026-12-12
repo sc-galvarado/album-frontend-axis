@@ -278,7 +278,7 @@ describe('/admin/eventos', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }));
     expect(await within(dialog).findByText('No se puede eliminar')).toBeInTheDocument();
     expect(
-      within(dialog).getByText('El evento ya tiene participantes, fotos o rifas.'),
+      within(dialog).getByText('El evento ya tiene participantes, fotos o sorteos.'),
     ).toBeInTheDocument();
     expect(screen.getByText('Día de la familia UNO')).toBeInTheDocument();
   });
@@ -294,7 +294,7 @@ describe('sidebar y rutas', () => {
     expect(screen.getByRole('link', { name: 'Eventos' })).toHaveAttribute('data-active', 'false');
     const labels = screen.getAllByRole('link').map((link) => link.textContent);
     expect(labels.indexOf('Eventos')).toBeLessThan(labels.indexOf('Participantes'));
-    expect(labels.indexOf('Participantes')).toBeLessThan(labels.indexOf('Rifas'));
+    expect(labels.indexOf('Participantes')).toBeLessThan(labels.indexOf('Sorteos'));
   });
 
   it('"Ver participantes" abre la lista de ese evento', async () => {

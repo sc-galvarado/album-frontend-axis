@@ -25,7 +25,7 @@ import { useAuthStore } from '@/store/auth.store';
 const NAV_ITEMS = [
   { to: '/admin/eventos', label: 'Eventos', icon: CalendarDays },
   { to: '/admin/participantes', label: 'Participantes', icon: Users },
-  { to: '/admin/rifas', label: 'Rifas', icon: Gift },
+  { to: '/admin/sorteos', label: 'Sorteos', icon: Gift },
 ] as const;
 
 function AdminNav() {

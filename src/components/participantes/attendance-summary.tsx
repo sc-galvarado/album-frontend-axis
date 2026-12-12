@@ -17,7 +17,7 @@ export function AttendanceSummary({
   ganadores,
 }: {
   resumen: Resumen | undefined;
-  /** Ganadores del evento (de todas sus rifas); `undefined` mientras carga. */
+  /** Ganadores del evento (de todos sus sorteos); `undefined` mientras carga. */
   ganadores?: number;
 }) {
   if (!resumen) {

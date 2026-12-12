@@ -230,7 +230,7 @@ const SHAPES: Array<[number, number]> = [
 
 /**
  * Siembra `count` fotos ya subidas (de varias personas, con proporciones distintas) en un evento,
- * sin publicar cambios. Devuelve los ids de la más nueva a la más vieja.
+ * sin publicar cambios. Devuelve los ids del más nuevo al más viejo.
  */
 export function seedAlbum(
   slug: string,

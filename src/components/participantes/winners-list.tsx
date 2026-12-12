@@ -13,7 +13,7 @@ import { winnerDetail } from '@/lib/raffle-results';
 import { formatTicket } from '@/lib/ticket';
 import type { GanadorEvento } from '@/types/raffles/raffles.type';
 
-/** El filtro **Ganadores**: los ganadores del evento con su premio, la rifa y el bloque. */
+/** El filtro **Ganadores**: los ganadores del evento con su premio, el sorteo y el bloque. */
 export function WinnersList({ ganadores }: { ganadores: GanadorEvento[] }) {
   const isMobile = useIsMobile();
 
@@ -48,7 +48,7 @@ export function WinnersList({ ganadores }: { ganadores: GanadorEvento[] }) {
             <TableHead className="w-24 px-4">Boleto</TableHead>
             <TableHead>Nombre</TableHead>
             <TableHead>Premio</TableHead>
-            <TableHead>Rifa</TableHead>
+            <TableHead>Sorteo</TableHead>
             <TableHead>Sorteado</TableHead>
           </TableRow>
         </TableHeader>

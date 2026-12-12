@@ -72,7 +72,7 @@ export async function updateDescription(
   return parseApiData(fotoDataSchema, response).foto;
 }
 
-/** GET /api/album/:slug/fotos: una página de fotos visibles, de la más nueva a la más vieja. */
+/** GET /api/album/:slug/fotos: una página de fotos visibles, del más nuevo al más viejo. */
 export async function listAlbum(
   slug: string,
   params: { cursor?: string | null; limite?: number },

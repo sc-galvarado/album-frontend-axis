@@ -55,7 +55,7 @@ describe('/evento/$slug/subir', () => {
     await openSubir();
     // El nombre del evento está en la cabecera y en el bloque de la pantalla.
     expect(screen.getAllByText('Fiesta de fin de año')).toHaveLength(2);
-    expect(screen.getByText('Cena y rifas con todo el equipo.')).toBeInTheDocument();
+    expect(screen.getByText('Cena y sorteos con todo el equipo.')).toBeInTheDocument();
     const camera = screen.getByLabelText('Tomar foto');
     expect(camera).toHaveAttribute('accept', 'image/*');
     expect(camera).toHaveAttribute('capture', 'environment');
