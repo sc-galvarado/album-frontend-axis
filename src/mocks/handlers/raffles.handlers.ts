@@ -122,6 +122,9 @@ export function resetRafflesMock(): void {
   photoVersion.clear();
   orderRequests.length = 0;
   blockRequests.length = 0;
+  winners = [];
+  drawRequests.length = 0;
+  drawLost = false;
 }
 
 /** Simula que venció la sesión del Admin (todas las rutas responden 401). */
@@ -336,6 +339,7 @@ function toDetail(raffle: MockRaffle) {
       sorteadoEn: item.estado === 'sorteado' ? '2026-12-20T21:00:00.000Z' : null,
       lugares: slotsIn(raffle.id, item.id).map((slot) => ({ id: slot.id, premioId: slot.prizeId })),
       siguiente: item.id === firstPending?.id,
+      ganadores: toGanadores(item),
     })),
     sinAsignar: free.map((slot) => ({ id: slot.id, premioId: slot.prizeId })),
   };
@@ -763,7 +767,207 @@ export const deleteSlotHandler = http.delete('/api/lugares/:lugarId', ({ params 
   return detailOk(raffle, 'Lugar eliminado', 'Se quitó del inventario.');
 });
 
+// --- Sorteo (fase 3) ----------------------------------------------------------------------
+// El mock no elige nada al azar: reparte siempre igual (la prueba necesita saber qué sale). El
+// backend real es quien sortea con `crypto.randomInt`.
+
+interface MockWinner {
+  blockId: string;
+  slotId: string;
+  prizeId: string;
+  orden: number;
+  boleto: number;
+  nombre: string;
+}
+
+let winners: MockWinner[] = [];
+let drawLost = false;
+
+/** Pedidos de `POST /api/bloques/:id/sortear` (una prueba revisa que no se manden dos). */
+export const drawRequests: string[] = [];
+
+/** El próximo `sortear` guarda el resultado pero la respuesta "se pierde" (error de red). */
+export function setMockDrawLost(value: boolean): void {
+  drawLost = value;
+}
+
+const NAMES = [
+  'Ana Torres',
+  'Luis Hernández',
+  'María López',
+  'Carlos Ramírez',
+  'Sofía Martínez',
+  'Jorge Castillo',
+  'Valeria Gómez',
+  'Diego Flores',
+  'Fernanda Ruiz',
+  'Ricardo Medina',
+  'Paola Sánchez',
+  'Andrés Vega',
+];
+
+/** Los ganadores de un bloque sorteado (si no se sortearon por la API, se inventan los guardados). */
+function winnersOf(block: MockBlock): MockWinner[] {
+  const own = winners.filter((item) => item.blockId === block.id);
+  if (block.estado !== 'sorteado' || own.length > 0) return own.sort((a, b) => a.orden - b.orden);
+  recordWinners(block, slotsIn(block.raffleId, block.id));
+  return winners.filter((item) => item.blockId === block.id).sort((a, b) => a.orden - b.orden);
+}
+
+function recordWinners(block: MockBlock, blockSlots: MockSlot[]): void {
+  blockSlots.forEach((slot, index) => {
+    const count = winners.length;
+    winners.push({
+      blockId: block.id,
+      slotId: slot.id,
+      prizeId: slot.prizeId,
+      orden: index + 1,
+      boleto: ((count * 37 + 46) % 400) + 1,
+      nombre: `${NAMES[count % NAMES.length] ?? 'Ganador'}${count >= NAMES.length ? ` ${Math.floor(count / NAMES.length) + 1}` : ''}`,
+    });
+  });
+}
+
+function toGanadores(block: MockBlock) {
+  return winnersOf(block).map((item) => {
+    const prize = prizes.find((candidate) => candidate.id === item.prizeId);
+    return {
+      orden: item.orden,
+      boleto: item.boleto,
+      nombre: item.nombre,
+      premio: {
+        id: item.prizeId,
+        nombre: prize?.nombre ?? 'Premio',
+        fotoUrl: prize ? toPremio(prize).fotoUrl : null,
+      },
+    };
+  });
+}
+
+function winnersCount(raffleId: string): number {
+  return blocksOf(raffleId).reduce((sum, item) => sum + winnersOf(item).length, 0);
+}
+
+function toDrawScreen(raffle: MockRaffle) {
+  const event = getEventMock(raffle.eventoId);
+  const ownBlocks = blocksOf(raffle.id);
+  const firstPending = ownBlocks.find((item) => item.estado === 'pendiente');
+  const pendingIds = new Set(
+    ownBlocks.filter((item) => item.estado === 'pendiente').map((item) => item.id),
+  );
+  const pendingSlots = slots.filter(
+    (item) => item.blockId !== null && pendingIds.has(item.blockId),
+  ).length;
+  const won = winnersCount(raffle.id);
+  return {
+    rifa: {
+      id: raffle.id,
+      nombre: raffle.nombre,
+      fecha: raffle.fecha,
+      estado: raffle.estado,
+    },
+    evento: { id: raffle.eventoId, nombre: event?.name ?? 'Evento' },
+    elegibles,
+    premiosPorSortear: pendingSlots,
+    ganadoresTotal: won,
+    bloques: ownBlocks.map((item, index) => {
+      const grouped = new Map<string, number>();
+      for (const slot of slotsIn(raffle.id, item.id)) {
+        grouped.set(slot.prizeId, (grouped.get(slot.prizeId) ?? 0) + 1);
+      }
+      const own = item.estado === 'sorteado' ? winnersOf(item) : [];
+      const fromWinners = new Map<string, number>();
+      for (const winner of own) {
+        fromWinners.set(winner.prizeId, (fromWinners.get(winner.prizeId) ?? 0) + 1);
+      }
+      const source = item.estado === 'sorteado' ? fromWinners : grouped;
+      return {
+        id: item.id,
+        numero: index + 1,
+        estado: item.estado,
+        sorteadoEn: item.estado === 'sorteado' ? '2026-12-20T21:00:00.000Z' : null,
+        siguiente: item.id === firstPending?.id,
+        premios: prizesOf(raffle.id)
+          .filter((prize) => source.has(prize.id))
+          .map((prize) => ({
+            premioId: prize.id,
+            nombre: prize.nombre,
+            fotoUrl: toPremio(prize).fotoUrl,
+            cantidad: source.get(prize.id) ?? 0,
+          })),
+        ganadores: toGanadores(item),
+      };
+    }),
+  };
+}
+
+export const getDrawScreenHandler = http.get('/api/rifas/:rifaId/sorteo', ({ params }) => {
+  if (!sessionOpen) return unauthorized();
+  const raffle = getMockRaffle(String(params.rifaId));
+  if (!raffle) return raffleGone();
+  return ok(200, 'Sorteo', 'Datos de la pantalla de sorteo.', toDrawScreen(raffle));
+});
+
+export const drawBlockHandler = http.post('/api/bloques/:bloqueId/sortear', ({ params }) => {
+  if (!sessionOpen) return unauthorized();
+  const block = blocks.find((item) => item.id === String(params.bloqueId));
+  const raffle = block && getMockRaffle(block.raffleId);
+  if (!block || !raffle) {
+    return HttpResponse.json(
+      {
+        message: 'Puede que lo hayan eliminado. Actualizá la lista.',
+        data: null,
+        title: 'Bloque no encontrado',
+        success: false,
+        statusCode: 404,
+      },
+      { status: 404, headers },
+    );
+  }
+  drawRequests.push(block.id);
+  if (raffle.estado !== 'abierta')
+    return conflict('La rifa no está abierta', 'Abrila para sortear.');
+  if (block.estado !== 'pendiente')
+    return conflict(
+      'El bloque ya se sorteó',
+      'Los lugares de un bloque sorteado no se pueden cambiar.',
+    );
+  const blockSlots = slotsIn(raffle.id, block.id);
+  if (blockSlots.length === 0) return conflict('El bloque está vacío', 'Agregá lugares al bloque antes de sortearlo.');
+  if (blockSlots.length > elegibles) {
+    return HttpResponse.json(
+      {
+        message: `Hay ${blockSlots.length} premios y solo ${elegibles} participantes elegibles.`,
+        data: { premios: blockSlots.length, elegibles },
+        title: 'Faltan participantes',
+        success: false,
+        statusCode: 409,
+      },
+      { status: 409, headers },
+    );
+  }
+  const blockNumber = blocksOf(raffle.id).findIndex((item) => item.id === block.id) + 1;
+  block.estado = 'sorteado';
+  recordWinners(block, blockSlots);
+  elegibles -= blockSlots.length;
+  if (drawLost) {
+    drawLost = false;
+    return HttpResponse.error();
+  }
+  return ok(200, 'Bloque sorteado', `Sorteamos el bloque ${blockNumber}.`, {
+    bloque: {
+      id: block.id,
+      numero: blockNumber,
+      sorteadoEn: '2026-12-20T21:00:00.000Z',
+    },
+    ganadores: toGanadores(block),
+    elegibles,
+  });
+});
+
 export const rafflesHandlers = [
+  getDrawScreenHandler,
+  drawBlockHandler,
   splitBlocksHandler,
   createBlockHandler,
   deleteBlockHandler,

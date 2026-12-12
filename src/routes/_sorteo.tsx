@@ -8,7 +8,7 @@ export const Route = createFileRoute('/_sorteo')({
   beforeLoad: ({ context, location }) => requireAdminSession(context.queryClient, location.href),
   component: () => (
     <SorteoLayout>
-      <div className="flex flex-1 items-center justify-center p-6 md:p-12">
+      <div className="flex flex-1">
         <Outlet />
       </div>
     </SorteoLayout>

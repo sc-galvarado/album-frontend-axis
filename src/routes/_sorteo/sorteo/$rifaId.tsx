@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { ComingSoon } from '@/components/coming-soon';
 import { pageTitle } from '@/lib/page-title';
+import { SorteoPage } from '@/pages/sorteo-page';
 
 export const Route = createFileRoute('/_sorteo/sorteo/$rifaId')({
   head: () => pageTitle('Sorteo'),
@@ -9,6 +9,6 @@ export const Route = createFileRoute('/_sorteo/sorteo/$rifaId')({
 });
 
 function RouteComponent() {
-  const params = Route.useParams();
-  return <ComingSoon title="Sorteo">Rifa: {params.rifaId}</ComingSoon>;
+  const { rifaId } = Route.useParams();
+  return <SorteoPage raffleId={rifaId} />;
 }

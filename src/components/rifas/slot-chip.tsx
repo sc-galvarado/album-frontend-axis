@@ -83,3 +83,19 @@ export function SlotChip({
     </span>
   );
 }
+
+/** El chip de un lugar ya sorteado: `premio → nombre` (como `chip won` del mockup). */
+export function WonChip({ premio, nombre }: { premio: string; nombre: string }) {
+  return (
+    <span
+      data-testid="slot-chip"
+      data-won="true"
+      draggable={false}
+      data-locked="true"
+      title="Ganador"
+      className="inline-flex min-h-8 items-center gap-1 rounded-full border border-primary bg-primary/20 px-3 py-1.5 text-sm text-accent-foreground"
+    >
+      {premio} → <b>{nombre}</b>
+    </span>
+  );
+}

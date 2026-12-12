@@ -1,14 +1,18 @@
 import { parseApiData } from '@/features/axios/helpers/api-response.helper';
 import { api } from '@/features/axios/lib/axios.lib';
 import {
+  drawResultDataSchema,
+  drawScreenDataSchema,
   prizeDataSchema,
   raffleDataSchema,
   raffleDetailDataSchema,
   rafflesDataSchema,
 } from '@/schemas/raffles/raffles.schema';
 import type {
+  PantallaSorteo,
   Premio,
   PremioBody,
+  ResultadoSorteo,
   Rifa,
   RifaBody,
   RifaDetalle,
@@ -131,4 +135,21 @@ export async function moveSlot(slotId: string, bloqueId: string | null): Promise
 export async function deleteSlot(slotId: string): Promise<RifaDetalle> {
   const response = await api.delete<unknown>(`/lugares/${id(slotId)}`);
   return parseApiData(raffleDetailDataSchema, response);
+}
+
+// --- Sorteo (fase 3) -------------------------------------------------------------------
+
+/** GET /api/rifas/:rifaId/sorteo: lo que necesita la pantalla de sorteo. */
+export async function getDrawScreen(raffleId: string, signal?: AbortSignal): Promise<PantallaSorteo> {
+  const response = await api.get<unknown>(`/rifas/${id(raffleId)}/sorteo`, { signal });
+  return parseApiData(drawScreenDataSchema, response);
+}
+
+/**
+ * POST /api/bloques/:bloqueId/sortear: el backend elige y guarda a todos los ganadores del bloque.
+ * Nunca se reintenta: si la respuesta se pierde, se vuelve a pedir la pantalla.
+ */
+export async function drawBlock(blockId: string): Promise<ResultadoSorteo> {
+  const response = await api.post<unknown>(`/bloques/${id(blockId)}/sortear`, {});
+  return parseApiData(drawResultDataSchema, response);
 }

@@ -12,6 +12,7 @@ import {
   deletePrizePhoto,
   deleteRaffle,
   deleteSlot,
+  drawBlock,
   moveSlot,
   reorderBlocks,
   reorderPrizes,
@@ -315,5 +316,20 @@ export function useReorderBlocksMutation(raffleId: string) {
       ['raffles', 'block-order', raffleId],
       (detail, bloqueIds: string[]) => reorderBlocksInDetail(detail, bloqueIds),
     ),
+  });
+}
+
+/**
+ * Sortear un bloque: el backend elige y guarda a los ganadores; la pantalla solo los muestra.
+ * Sin reintentos: un segundo POST nunca puede sortear otra vez (el bloque ya estaría sorteado).
+ * El error lo maneja la pantalla de sorteo (mensaje grande en el centro), no el toast.
+ */
+export function useDrawBlockMutation(raffleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (blockId: string) => drawBlock(blockId),
+    meta: QUIET,
+    retry: false,
+    onSettled: () => refreshDetail(queryClient, raffleId),
   });
 }

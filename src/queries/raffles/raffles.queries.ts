@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 
-import { getRaffle, listRaffles } from '@/services/raffles/raffles.service';
+import { getDrawScreen, getRaffle, listRaffles } from '@/services/raffles/raffles.service';
 
 /** Query keys de las rifas (único lugar donde se definen). */
 export const raffleKeys = {
@@ -9,6 +9,7 @@ export const raffleKeys = {
   list: (eventoId: string) => [...raffleKeys.lists(), eventoId] as const,
   details: () => [...raffleKeys.all, 'detail'] as const,
   detail: (raffleId: string) => [...raffleKeys.details(), raffleId] as const,
+  draw: (raffleId: string) => [...raffleKeys.all, 'draw', raffleId] as const,
 };
 
 /** Las rifas de un evento. Un error lo muestra la pantalla (no el toast). */
@@ -26,6 +27,22 @@ export function raffleDetailOptions(raffleId: string) {
     queryKey: raffleKeys.detail(raffleId),
     queryFn: ({ signal }) => getRaffle(raffleId, signal),
     retry: false,
+    meta: { showToast: false },
+  });
+}
+
+/**
+ * La pantalla de sorteo. Siempre se pide de nuevo al abrir (lo que se proyecta no puede estar viejo)
+ * y no se renueva sola al volver a la ventana: durante la tómbola no puede cambiar nada.
+ */
+export function raffleDrawOptions(raffleId: string) {
+  return queryOptions({
+    queryKey: raffleKeys.draw(raffleId),
+    queryFn: ({ signal }) => getDrawScreen(raffleId, signal),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
     meta: { showToast: false },
   });
 }

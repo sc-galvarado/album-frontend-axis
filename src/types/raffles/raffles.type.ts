@@ -2,6 +2,9 @@ import type { z } from 'zod';
 
 import type {
   blockSchema,
+  drawBlockSchema,
+  drawResultDataSchema,
+  drawScreenDataSchema,
   prizeBodySchema,
   prizeDataSchema,
   prizeFormSchema,
@@ -14,6 +17,7 @@ import type {
   raffleStateSchema,
   rafflesDataSchema,
   slotSchema,
+  winnerSchema,
 } from '@/schemas/raffles/raffles.schema';
 
 export type Rifa = z.infer<typeof raffleSchema>;
@@ -32,3 +36,8 @@ export type PremioData = z.infer<typeof prizeDataSchema>;
 export type PremioBody = z.infer<typeof prizeBodySchema>;
 export type PremioFormValues = z.input<typeof prizeFormSchema>;
 export type PremioFormOutput = z.output<typeof prizeFormSchema>;
+
+export type Ganador = z.infer<typeof winnerSchema>;
+export type BloqueSorteo = z.infer<typeof drawBlockSchema>;
+export type PantallaSorteo = z.infer<typeof drawScreenDataSchema>;
+export type ResultadoSorteo = z.infer<typeof drawResultDataSchema>;

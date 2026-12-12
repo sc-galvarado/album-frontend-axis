@@ -9,6 +9,8 @@ import {
   MOCK_ADMIN_USERNAME,
   setMockSession,
 } from '@/mocks/handlers/auth.handlers';
+import { MOCK_EVENT_ID } from '@/mocks/handlers/event-participants.handlers';
+import { seedRaffle } from '@/mocks/handlers/raffles.handlers';
 import { server } from '@/mocks/node';
 import { useAuthStore } from '@/store/auth.store';
 import { renderApp } from '@/test/render-app';
@@ -152,9 +154,12 @@ describe('/admin/login', () => {
 
   it('si ya hay sesión, salta el formulario y va al redirect', async () => {
     setMockSession(true);
-    const { router } = renderApp('/admin/login?redirect=%2Fsorteo%2F3');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sorteo' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/sorteo/3');
+    const rifa = seedRaffle(MOCK_EVENT_ID, { nombre: 'Rifa de cierre', estado: 'abierta' });
+    const { router } = renderApp(`/admin/login?redirect=%2Fsorteo%2F${rifa.id}`);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Rifa de cierre' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/sorteo/${rifa.id}`);
   });
 
   it('si ya hay sesión y no hay redirect, va a /admin/eventos', async () => {

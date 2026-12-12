@@ -114,6 +114,7 @@
   /* Registro sobre la foto: tinta del oscurecido y errores sobre el vidrio */
   --color-noche: var(--uno-noche);
   --color-error-claro: var(--uno-error-claro);
+  --color-gris-uno: var(--uno-gris-uno);
 }
 
 @layer base {

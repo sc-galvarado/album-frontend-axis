@@ -24,12 +24,6 @@ describe('ruteo', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it.each([['/sorteo/3', 'Sorteo']])('%s muestra "%s" y "Próximamente"', async (path, title) => {
-    renderApp(path);
-    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
-    expect(screen.getByText('Próximamente')).toBeInTheDocument();
-  });
-
   it('/f/<id> de una foto que no existe muestra "Esta foto ya no está disponible"', async () => {
     renderApp('/f/abc123');
     expect(await screen.findByText('Esta foto ya no está disponible')).toBeInTheDocument();

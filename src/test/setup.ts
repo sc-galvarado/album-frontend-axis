@@ -54,6 +54,10 @@ if (!window.matchMedia) {
   });
 }
 
+// jsdom no implementa el canvas (la tómbola y el confeti de la pantalla de sorteo): `getContext`
+// devuelve `null` y esos componentes no dibujan nada.
+HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext'];
+
 // jsdom no decodifica imágenes (ni `createImageBitmap` ni `OffscreenCanvas`): se simulan, con una
 // foto de 800 x 600 que se "dibuja" a cualquier tamaño (el achicado real se prueba con un códec
 // falso en lib/image-prepare.test.ts).

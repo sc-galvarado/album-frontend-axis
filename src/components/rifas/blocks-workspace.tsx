@@ -3,7 +3,7 @@ import { useState, type DragEvent, type ReactNode } from 'react';
 
 import { ConfirmDialog, MoveSlotDialog } from '@/components/rifas/block-dialogs';
 import { PrizeInventory } from '@/components/rifas/prize-inventory';
-import { SlotChip } from '@/components/rifas/slot-chip';
+import { SlotChip, WonChip } from '@/components/rifas/slot-chip';
 import { SplitBar } from '@/components/rifas/split-bar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -74,6 +74,7 @@ export function BlocksWorkspace({
   const [deletingBlock, setDeletingBlock] = useState<Bloque | null>(null);
 
   const names = new Map(detail.premios.map((premio) => [premio.id, premio.nombre]));
+  const order = new Map(detail.premios.map((premio) => [premio.id, premio.orden]));
   const nameOf = (slot: Lugar) => names.get(slot.premioId) ?? 'Premio';
   const pending = detail.bloques.filter((block) => block.estado === 'pendiente');
 
@@ -264,6 +265,20 @@ export function BlocksWorkspace({
                         <span className="text-sm text-muted-foreground">
                           {drawn || readOnly ? 'Sin premios.' : 'Tocá un premio para moverlo aquí.'}
                         </span>
+                      ) : drawn && block.ganadores.length > 0 ? (
+                        [...block.ganadores]
+                          .sort(
+                            (a, b) =>
+                              (order.get(a.premio.id) ?? 0) - (order.get(b.premio.id) ?? 0) ||
+                              a.orden - b.orden,
+                          )
+                          .map((winner) => (
+                            <WonChip
+                              key={winner.orden}
+                              premio={winner.premio.nombre}
+                              nombre={winner.nombre}
+                            />
+                          ))
                       ) : (
                         block.lugares.map((slot) =>
                           chipOf(slot, 'block', drawn, () =>

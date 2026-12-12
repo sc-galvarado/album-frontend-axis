@@ -1,0 +1,75 @@
+import type { BloqueSorteo, PantallaSorteo, ResultadoSorteo } from '@/types/raffles/raffles.type';
+
+/** El bloque que queda elegido al abrir: el siguiente pendiente (o el primero si no hay). */
+export function initialSelection(data: PantallaSorteo): string | null {
+  return (
+    data.bloques.find((block) => block.siguiente)?.id ??
+    data.bloques.find((block) => block.estado === 'pendiente')?.id ??
+    data.bloques[0]?.id ??
+    null
+  );
+}
+
+/** Cuántos premios (lugares) tiene el bloque. */
+export function blockPrizeCount(block: BloqueSorteo): number {
+  return block.estado === 'sorteado'
+    ? block.ganadores.length
+    : block.premios.reduce((sum, premio) => sum + premio.cantidad, 0);
+}
+
+/** `Termo ×2 · Smart TV`: los premios del bloque agrupados, en el orden del inventario. */
+export function summarizePrizes(block: BloqueSorteo): string {
+  const source =
+    block.estado === 'sorteado' && block.ganadores.length > 0
+      ? groupWinnerPrizes(block)
+      : block.premios.map((premio) => ({ nombre: premio.nombre, cantidad: premio.cantidad }));
+  return source
+    .map((premio) => (premio.cantidad > 1 ? `${premio.nombre} ×${premio.cantidad}` : premio.nombre))
+    .join(' · ');
+}
+
+function groupWinnerPrizes(block: BloqueSorteo): Array<{ nombre: string; cantidad: number }> {
+  const counts = new Map<string, { nombre: string; cantidad: number }>();
+  for (const premio of block.premios) counts.set(premio.premioId, { nombre: premio.nombre, cantidad: 0 });
+  for (const winner of block.ganadores) {
+    const entry = counts.get(winner.premio.id) ?? { nombre: winner.premio.nombre, cantidad: 0 };
+    entry.cantidad += 1;
+    counts.set(winner.premio.id, entry);
+  }
+  return [...counts.values()].filter((entry) => entry.cantidad > 0);
+}
+
+/**
+ * Pone el resultado de un sorteo en la pantalla cargada (el bloque pasa a sorteado, con sus
+ * ganadores) y recalcula las cifras, sin esperar a volver a pedirla.
+ */
+export function applyDrawResult(data: PantallaSorteo, result: ResultadoSorteo): PantallaSorteo {
+  const count = result.ganadores.length;
+  let firstPendingSeen = false;
+  const bloques = data.bloques.map((block): BloqueSorteo => {
+    const updated: BloqueSorteo =
+      block.id === result.bloque.id
+        ? {
+            ...block,
+            estado: 'sorteado',
+            sorteadoEn: result.bloque.sorteadoEn,
+            ganadores: result.ganadores,
+          }
+        : block;
+    const siguiente = updated.estado === 'pendiente' && !firstPendingSeen;
+    if (updated.estado === 'pendiente') firstPendingSeen = true;
+    return { ...updated, siguiente };
+  });
+  return {
+    ...data,
+    bloques,
+    elegibles: result.elegibles,
+    ganadoresTotal: data.ganadoresTotal + count,
+    premiosPorSortear: Math.max(0, data.premiosPorSortear - count),
+  };
+}
+
+/** El siguiente bloque pendiente (el que se va a sortear), o `null` si no queda ninguno. */
+export function nextPendingId(data: PantallaSorteo): string | null {
+  return data.bloques.find((block) => block.estado === 'pendiente')?.id ?? null;
+}

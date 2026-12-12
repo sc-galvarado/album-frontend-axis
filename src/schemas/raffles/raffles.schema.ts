@@ -124,6 +124,14 @@ export const BLOCK_SIZE_MESSAGE =
 /** Un lugar: una unidad de un premio. */
 export const slotSchema = z.object({ id: z.uuid(), premioId: z.uuid() });
 
+/** Un ganador, en el orden de salida de la bola (fase 3: sorteo). */
+export const winnerSchema = z.object({
+  orden: z.number().int().min(1),
+  boleto: z.number().int().min(1),
+  nombre: z.string(),
+  premio: z.object({ id: z.uuid(), nombre: z.string(), fotoUrl: z.string().nullable() }),
+});
+
 export const blockSchema = z.object({
   id: z.uuid(),
   numero: z.number().int().min(1),
@@ -131,6 +139,8 @@ export const blockSchema = z.object({
   sorteadoEn: z.string().nullable(),
   lugares: z.array(slotSchema),
   siguiente: z.boolean(),
+  /** En el orden de salida si el bloque está sorteado; `[]` si está pendiente (el panel los muestra como `premio → nombre`). */
+  ganadores: z.array(winnerSchema),
 });
 
 /** Body de POST /api/rifas/:rifaId/bloques/dividir */
@@ -166,4 +176,53 @@ export const prizeDataSchema = z.object({ premio: prizeSchema });
 /** Search params de `/admin/rifas` (propios del frontend): el evento elegido. */
 export const rifasSearchSchema = z.object({
   evento: z.uuid().optional().catch(undefined),
+});
+
+// --- Sorteo (fase 3) -----------------------------------------------------------------------
+// Copia de la sección "Feature 4, fase 3: sorteo" de `docs/api/contratos.md`.
+
+/** Un bloque de la pantalla de sorteo: los premios van agrupados, en el orden del inventario. */
+export const drawBlockSchema = z.object({
+  id: z.uuid(),
+  numero: z.number().int().min(1),
+  estado: z.enum(BLOCK_STATES),
+  sorteadoEn: z.string().nullable(),
+  siguiente: z.boolean(),
+  premios: z.array(
+    z.object({
+      premioId: z.uuid(),
+      nombre: z.string(),
+      fotoUrl: z.string().nullable(),
+      cantidad: z.number().int().min(1),
+    }),
+  ),
+  /** En el orden de salida si el bloque está sorteado; `[]` si está pendiente. */
+  ganadores: z.array(winnerSchema),
+});
+
+/** `data` de GET /api/rifas/:rifaId/sorteo */
+export const drawScreenDataSchema = z.object({
+  rifa: z.object({
+    id: z.uuid(),
+    nombre: z.string(),
+    fecha: z.string(),
+    estado: raffleStateSchema,
+  }),
+  evento: z.object({ id: z.uuid(), nombre: z.string() }),
+  elegibles: z.number().int().min(0),
+  premiosPorSortear: z.number().int().min(0),
+  ganadoresTotal: z.number().int().min(0),
+  bloques: z.array(drawBlockSchema),
+});
+
+/** `data` de POST /api/bloques/:bloqueId/sortear (el resultado ya está guardado). */
+export const drawResultDataSchema = z.object({
+  bloque: z.object({
+    id: z.uuid(),
+    numero: z.number().int().min(1),
+    sorteadoEn: z.string(),
+  }),
+  ganadores: z.array(winnerSchema),
+  /** Los que quedan después del sorteo. */
+  elegibles: z.number().int().min(0),
 });
