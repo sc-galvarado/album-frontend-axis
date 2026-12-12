@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useState, type DragEvent, type ReactNode } from 'react';
 
 import { ConfirmDialog, MoveSlotDialog } from '@/components/rifas/block-dialogs';
@@ -12,6 +12,7 @@ import { findSlotBlock } from '@/features/raffles/raffle-detail';
 import { pluralize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
+  useAnnulBlockMutation,
   useCreateBlockMutation,
   useDeleteBlockMutation,
   useDeleteSlotMutation,
@@ -66,12 +67,16 @@ export function BlocksWorkspace({
   const createBlock = useCreateBlockMutation(raffleId);
   const deleteBlock = useDeleteBlockMutation(raffleId);
   const reorder = useReorderBlocksMutation(raffleId);
+  const annul = useAnnulBlockMutation(raffleId);
 
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [deletingSlot, setDeletingSlot] = useState<string | null>(null);
   const [deletingBlock, setDeletingBlock] = useState<Bloque | null>(null);
+  const [annulling, setAnnulling] = useState<Bloque | null>(null);
+  // Repetir un sorteo solo se puede con la rifa abierta.
+  const canAnnul = detail.rifa.estado === 'abierta';
 
   const names = new Map(detail.premios.map((premio) => [premio.id, premio.nombre]));
   const order = new Map(detail.premios.map((premio) => [premio.id, premio.orden]));
@@ -208,6 +213,23 @@ export function BlocksWorkspace({
                       {pluralize(block.lugares.length, 'premio', 'premios')}
                     </span>
                     <BlockBadge block={block} />
+                    {!readOnly && drawn && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="ml-auto min-h-11 md:min-h-9"
+                        disabled={!canAnnul || annul.isPending}
+                        title={
+                          canAnnul
+                            ? 'Anula el sorteo del bloque: se borran sus ganadores'
+                            : 'Abrí la rifa para repetir el sorteo'
+                        }
+                        onClick={() => setAnnulling(block)}
+                      >
+                        <RotateCcw /> Repetir sorteo
+                      </Button>
+                    )}
                     {!readOnly && !drawn && (
                       <span className="ml-auto flex items-center gap-1">
                         <Button
@@ -346,6 +368,18 @@ export function BlocksWorkspace({
           const slotId = deletingSlot;
           setDeletingSlot(null);
           if (slotId) deleteSlot.mutate(slotId, { onError: toastApiError });
+        }}
+      />
+      <ConfirmDialog
+        open={annulling !== null}
+        title={`Repetir el sorteo del Bloque ${annulling?.numero ?? ''}`}
+        description={`¿Repetir el sorteo del Bloque ${annulling?.numero ?? ''}? Se borran sus ${annulling?.ganadores.length ?? 0} ganadores y vuelven a participar. No queda registro.`}
+        confirmLabel="Repetir sorteo"
+        onCancel={() => setAnnulling(null)}
+        onConfirm={() => {
+          const block = annulling;
+          setAnnulling(null);
+          if (block) annul.mutate(block.id, { onError: toastApiError });
         }}
       />
       <ConfirmDialog

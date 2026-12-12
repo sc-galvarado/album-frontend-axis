@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Plus, Search } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
 import { AttendanceSummary } from '@/components/participantes/attendance-summary';
@@ -17,6 +17,7 @@ import {
   ParticipantList,
   ParticipantListSkeleton,
 } from '@/components/participantes/participant-list';
+import { WinnersList } from '@/components/participantes/winners-list';
 import { ParticipantPagination } from '@/components/participantes/participant-pagination';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -34,20 +35,24 @@ import {
 } from '@/mutation/participants/participants.mutation';
 import { eventsListOptions } from '@/queries/events/events.queries';
 import { participantsListOptions } from '@/queries/participants/participants.queries';
-import { PARTICIPANT_FILTERS } from '@/schemas/participants/event-participants.schema';
+import { eventWinnersOptions } from '@/queries/raffles/raffles.queries';
+import { PARTICIPANT_VIEWS } from '@/schemas/participants/event-participants.schema';
 import type { Evento } from '@/types/events/events.type';
 import type {
   ParticipanteEvento,
   ParticipantesFilter,
+  ParticipantesView,
 } from '@/types/participants/event-participants.type';
+import type { GanadorEvento } from '@/types/raffles/raffles.type';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-const FILTER_LABELS: Record<ParticipantesFilter, string> = {
+const FILTER_LABELS: Record<ParticipantesView, string> = {
   todos: 'Todos',
   invitados: 'Invitados',
   presentes: 'Presentes',
   excluidos: 'Excluidos',
+  ganadores: 'Ganadores',
 };
 
 const EVENT_GONE_MESSAGE = 'Ese evento ya no existe.';
@@ -168,8 +173,27 @@ function EventAttendance({ evento, eventos }: { evento: Evento; eventos: Evento[
   } = useSearch({ from: '/admin/_panel/participantes' });
   const navigate = useNavigate({ from: '/admin/participantes' });
 
+  // Ganadores no es un filtro del listado: se arma con los ganadores del evento (de todas sus
+  // rifas). El listado sigue pidiéndose (sin filtro) para el resumen.
+  const showingWinners = estado === 'ganadores';
+  const listFilter: ParticipantesFilter = estado === 'ganadores' ? 'todos' : estado;
   const query = useQuery(
-    participantsListOptions(evento.id, { buscar: buscar || undefined, estado, pagina }),
+    participantsListOptions(evento.id, {
+      buscar: showingWinners ? undefined : buscar || undefined,
+      estado: listFilter,
+      pagina: showingWinners ? 1 : pagina,
+    }),
+  );
+  const winnersQuery = useQuery(eventWinnersOptions(evento.id));
+  const winners = useMemo(
+    () =>
+      new Map<string, GanadorEvento>(
+        (winnersQuery.data?.ganadores ?? []).map((ganador) => [
+          ganador.eventParticipantId,
+          ganador,
+        ]),
+      ),
+    [winnersQuery.data],
   );
   const { markAttendance } = useAttendanceMutation(evento.id);
   const setExclusion = useSetExclusionMutation(evento.id);
@@ -209,7 +233,7 @@ function EventAttendance({ evento, eventos }: { evento: Evento; eventos: Evento[
     void navigate({ search: (previous) => ({ ...previous, pagina: next > 1 ? next : undefined }) });
 
   const changeFilter = (value: string) => {
-    const next = PARTICIPANT_FILTERS.find((filter) => filter === value);
+    const next = PARTICIPANT_VIEWS.find((filter) => filter === value);
     if (!next) return; // ToggleGroup devuelve '' al soltar el activo: se ignora.
     void navigate({
       search: (previous) => ({
@@ -247,8 +271,37 @@ function EventAttendance({ evento, eventos }: { evento: Evento; eventos: Evento[
   const participantes = data?.participantes ?? [];
   const hasFilter = buscar.trim() !== '' || estado !== 'todos';
 
+  const visibleWinners = useMemo(() => {
+    const text = buscar.trim().toLowerCase();
+    const all = winnersQuery.data?.ganadores ?? [];
+    if (!text) return all;
+    return all.filter(
+      (ganador) =>
+        ganador.nombre.toLowerCase().includes(text) ||
+        String(ganador.boleto).includes(text.replace('#', '')),
+    );
+  }, [winnersQuery.data, buscar]);
+
   let content;
-  if (query.isError && !data) {
+  if (showingWinners) {
+    if (winnersQuery.isError && !winnersQuery.data) {
+      content = (
+        <ErrorAlert error={winnersQuery.error} onRetry={() => void winnersQuery.refetch()} />
+      );
+    } else if (!winnersQuery.data) {
+      content = <ParticipantListSkeleton />;
+    } else if (visibleWinners.length === 0) {
+      content = (
+        <p className="rounded-lg border bg-card px-4 py-10 text-center text-muted-foreground">
+          {buscar.trim() !== ''
+            ? 'Nadie coincide con la búsqueda.'
+            : 'Todavía no hay ganadores en este evento.'}
+        </p>
+      );
+    } else {
+      content = <WinnersList ganadores={visibleWinners} />;
+    }
+  } else if (query.isError && !data) {
     content = <ErrorAlert error={query.error} onRetry={() => void query.refetch()} />;
   } else if (!data) {
     content = <ParticipantListSkeleton />;
@@ -268,6 +321,7 @@ function EventAttendance({ evento, eventos }: { evento: Evento; eventos: Evento[
         onMark={(participante, presente) => markAttendance(participante.id, presente)}
         onToggle={handleToggle}
         pendingId={pendingId}
+        winners={winners}
         onEdit={setEditing}
         onRemove={setRemoving}
       />
@@ -290,7 +344,7 @@ function EventAttendance({ evento, eventos }: { evento: Evento; eventos: Evento[
         }
       />
 
-      <AttendanceSummary resumen={data?.resumen} />
+      <AttendanceSummary resumen={data?.resumen} ganadores={winnersQuery.data?.total} />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <ToggleGroup
@@ -301,7 +355,7 @@ function EventAttendance({ evento, eventos }: { evento: Evento; eventos: Evento[
           aria-label="Filtrar por estado"
           className="w-full md:w-auto"
         >
-          {PARTICIPANT_FILTERS.map((filter) => (
+          {PARTICIPANT_VIEWS.map((filter) => (
             <ToggleGroupItem
               key={filter}
               value={filter}
@@ -330,7 +384,7 @@ function EventAttendance({ evento, eventos }: { evento: Evento; eventos: Evento[
 
       {content}
 
-      {data && participantes.length > 0 && (
+      {!showingWinners && data && participantes.length > 0 && (
         <ParticipantPagination
           paginacion={data.paginacion}
           onPageChange={goToPage}

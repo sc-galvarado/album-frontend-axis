@@ -60,7 +60,14 @@ export const participantesDataSchema = z.object({
 /** `data` de POST /, PATCH /:participanteId, PUT /asistencia y PUT /exclusion */
 export const participanteDataSchema = z.object({ participante: participanteEventoSchema });
 
+/** Filtros del listado (los que entiende `GET /participantes`). */
 export const PARTICIPANT_FILTERS = ['todos', 'invitados', 'presentes', 'excluidos'] as const;
+
+/**
+ * Lo que se elige en la pantalla: los filtros del listado más **Ganadores**, que no es del listado
+ * sino de `GET /api/eventos/:eventoId/ganadores` (Core no lee las tablas de Rifas).
+ */
+export const PARTICIPANT_VIEWS = [...PARTICIPANT_FILTERS, 'ganadores'] as const;
 
 /** Query de GET /api/eventos/:eventoId/participantes */
 export const participantesQuerySchema = z.object({
@@ -225,6 +232,6 @@ export const participantesSearchSchema = z.object({
     .pipe(z.string().max(100))
     .optional()
     .catch(undefined),
-  estado: z.enum(PARTICIPANT_FILTERS).optional().catch(undefined),
+  estado: z.enum(PARTICIPANT_VIEWS).optional().catch(undefined),
   pagina: z.number().int().min(1).optional().catch(undefined),
 });

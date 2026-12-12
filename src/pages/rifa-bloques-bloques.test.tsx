@@ -351,7 +351,12 @@ describe('/admin/rifas/$id/bloques: bloques', () => {
       await openRaffle(rifa.id);
       const card = blockCards()[0] as HTMLElement;
       expect(card).toHaveTextContent('Sorteado');
-      expect(within(card).queryByRole('button')).not.toBeInTheDocument();
+      // Lo único que ofrece es repetir el sorteo: sin ✕, sin subir ni bajar.
+      expect(
+        within(card)
+          .getAllByRole('button')
+          .map((button) => button.textContent?.trim()),
+      ).toEqual(['Repetir sorteo']);
       expect(within(card).getByTestId('slot-chip')).toHaveAttribute('draggable', 'false');
       const pooled = chipOf(screen.getByTestId('unassigned-zone'), 'Vale de compras');
       fireEvent.dragStart(pooled, { dataTransfer });

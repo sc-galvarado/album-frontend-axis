@@ -12,7 +12,14 @@ const SMALL = [
  * Resumen compacto de la asistencia del evento completo (no depende de la búsqueda ni del filtro):
  * "<presentes> de <total> llegaron", una barra de avance y los números chicos.
  */
-export function AttendanceSummary({ resumen }: { resumen: Resumen | undefined }) {
+export function AttendanceSummary({
+  resumen,
+  ganadores,
+}: {
+  resumen: Resumen | undefined;
+  /** Ganadores del evento (de todas sus rifas); `undefined` mientras carga. */
+  ganadores?: number;
+}) {
   if (!resumen) {
     return (
       <Skeleton className="h-24 w-full rounded-lg" role="status" aria-label="Cargando resumen" />
@@ -62,6 +69,15 @@ export function AttendanceSummary({ resumen }: { resumen: Resumen | undefined })
             <dt className="mt-1 text-sm text-muted-foreground">{label}</dt>
           </div>
         ))}
+        <div>
+          <dd
+            data-testid="summary-ganadores"
+            className="text-lg leading-none font-black tabular-nums"
+          >
+            {ganadores === undefined ? '–' : formatNumber(ganadores)}
+          </dd>
+          <dt className="mt-1 text-sm text-muted-foreground">Ganadores</dt>
+        </div>
       </dl>
     </section>
   );

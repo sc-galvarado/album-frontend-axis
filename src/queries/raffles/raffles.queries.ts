@@ -1,6 +1,12 @@
 import { queryOptions } from '@tanstack/react-query';
 
-import { getDrawScreen, getRaffle, listRaffles } from '@/services/raffles/raffles.service';
+import {
+  getDrawScreen,
+  getEventWinners,
+  getRaffle,
+  getResults,
+  listRaffles,
+} from '@/services/raffles/raffles.service';
 
 /** Query keys de las rifas (único lugar donde se definen). */
 export const raffleKeys = {
@@ -10,6 +16,8 @@ export const raffleKeys = {
   details: () => [...raffleKeys.all, 'detail'] as const,
   detail: (raffleId: string) => [...raffleKeys.details(), raffleId] as const,
   draw: (raffleId: string) => [...raffleKeys.all, 'draw', raffleId] as const,
+  results: (raffleId: string) => [...raffleKeys.all, 'results', raffleId] as const,
+  winners: (eventoId: string) => [...raffleKeys.all, 'winners', eventoId] as const,
 };
 
 /** Las rifas de un evento. Un error lo muestra la pantalla (no el toast). */
@@ -43,6 +51,27 @@ export function raffleDrawOptions(raffleId: string) {
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
+    meta: { showToast: false },
+  });
+}
+
+/** Los resultados de una rifa. Siempre al día: se pide de nuevo al abrir. */
+export function raffleResultsOptions(raffleId: string) {
+  return queryOptions({
+    queryKey: raffleKeys.results(raffleId),
+    queryFn: ({ signal }) => getResults(raffleId, signal),
+    staleTime: 0,
+    retry: false,
+    meta: { showToast: false },
+  });
+}
+
+/** Los ganadores de un evento (Participantes: contador, filtro y marca "Ganó"). */
+export function eventWinnersOptions(eventoId: string) {
+  return queryOptions({
+    queryKey: raffleKeys.winners(eventoId),
+    queryFn: ({ signal }) => getEventWinners(eventoId, signal),
+    staleTime: 0,
     meta: { showToast: false },
   });
 }

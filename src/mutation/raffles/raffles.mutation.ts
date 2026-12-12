@@ -11,6 +11,7 @@ import {
   deleteBlock,
   deletePrizePhoto,
   deleteRaffle,
+  annulBlock,
   deleteSlot,
   drawBlock,
   moveSlot,
@@ -331,5 +332,27 @@ export function useDrawBlockMutation(raffleId: string) {
     meta: QUIET,
     retry: false,
     onSettled: () => refreshDetail(queryClient, raffleId),
+  });
+}
+
+/**
+ * Repetir el sorteo de un bloque: anula el bloque completo (se borran sus ganadores, que vuelven a
+ * ser elegibles) y queda pendiente. Se vuelve a pedir todo lo que muestra ganadores: la pantalla de
+ * sorteo, el detalle de la rifa, los resultados y los ganadores del evento. El error lo maneja
+ * quien llama (un mensaje en la pantalla de sorteo, un toast en el panel).
+ */
+export function useAnnulBlockMutation(raffleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (blockId: string) => annulBlock(blockId),
+    meta: QUIET,
+    retry: false,
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: raffleKeys.detail(raffleId) }),
+        queryClient.invalidateQueries({ queryKey: raffleKeys.results(raffleId) }),
+        queryClient.invalidateQueries({ queryKey: [...raffleKeys.all, 'winners'] }),
+        refreshLists(queryClient),
+      ]),
   });
 }

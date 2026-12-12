@@ -1,18 +1,24 @@
 import { parseApiData } from '@/features/axios/helpers/api-response.helper';
 import { api } from '@/features/axios/lib/axios.lib';
 import {
+  annulDataSchema,
   drawResultDataSchema,
   drawScreenDataSchema,
+  eventWinnersDataSchema,
   prizeDataSchema,
   raffleDataSchema,
   raffleDetailDataSchema,
   rafflesDataSchema,
+  resultsDataSchema,
 } from '@/schemas/raffles/raffles.schema';
 import type {
+  AnulacionSorteo,
+  GanadoresEvento,
   PantallaSorteo,
   Premio,
   PremioBody,
   ResultadoSorteo,
+  ResultadosRifa,
   Rifa,
   RifaBody,
   RifaDetalle,
@@ -140,7 +146,10 @@ export async function deleteSlot(slotId: string): Promise<RifaDetalle> {
 // --- Sorteo (fase 3) -------------------------------------------------------------------
 
 /** GET /api/rifas/:rifaId/sorteo: lo que necesita la pantalla de sorteo. */
-export async function getDrawScreen(raffleId: string, signal?: AbortSignal): Promise<PantallaSorteo> {
+export async function getDrawScreen(
+  raffleId: string,
+  signal?: AbortSignal,
+): Promise<PantallaSorteo> {
   const response = await api.get<unknown>(`/rifas/${id(raffleId)}/sorteo`, { signal });
   return parseApiData(drawScreenDataSchema, response);
 }
@@ -152,4 +161,27 @@ export async function getDrawScreen(raffleId: string, signal?: AbortSignal): Pro
 export async function drawBlock(blockId: string): Promise<ResultadoSorteo> {
   const response = await api.post<unknown>(`/bloques/${id(blockId)}/sortear`, {});
   return parseApiData(drawResultDataSchema, response);
+}
+
+// --- Resultados y repetir sorteo (fase 4) ------------------------------------------------
+
+/** POST /api/bloques/:bloqueId/anular: borra los ganadores del bloque y lo deja pendiente. */
+export async function annulBlock(blockId: string): Promise<AnulacionSorteo> {
+  const response = await api.post<unknown>(`/bloques/${id(blockId)}/anular`, {});
+  return parseApiData(annulDataSchema, response);
+}
+
+/** GET /api/rifas/:rifaId/resultados */
+export async function getResults(raffleId: string, signal?: AbortSignal): Promise<ResultadosRifa> {
+  const response = await api.get<unknown>(`/rifas/${id(raffleId)}/resultados`, { signal });
+  return parseApiData(resultsDataSchema, response);
+}
+
+/** GET /api/eventos/:eventoId/ganadores: los ganadores del evento, de todas sus rifas. */
+export async function getEventWinners(
+  eventoId: string,
+  signal?: AbortSignal,
+): Promise<GanadoresEvento> {
+  const response = await api.get<unknown>(`/eventos/${id(eventoId)}/ganadores`, { signal });
+  return parseApiData(eventWinnersDataSchema, response);
 }

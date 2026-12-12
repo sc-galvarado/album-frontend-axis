@@ -1,4 +1,5 @@
-import { MoreVertical, Pencil, Repeat, Trash2 } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { ListChecks, MoreVertical, Pencil, Repeat, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -16,7 +17,7 @@ import type { Rifa, RifaEstado } from '@/types/raffles/raffles.type';
 
 const ITEM = 'min-h-11 text-base md:min-h-8 md:text-sm';
 
-/** Menú ⋮ de una rifa: Editar, Cambiar estado y Eliminar. */
+/** Menú ⋮ de una rifa: Editar, Resultados, Cambiar estado y Eliminar. */
 export function RaffleActions({
   rifa,
   onEdit,
@@ -43,6 +44,11 @@ export function RaffleActions({
       <DropdownMenuContent align="end" className="min-w-44">
         <DropdownMenuItem className={ITEM} onSelect={() => onEdit(rifa)}>
           <Pencil /> Editar
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className={ITEM}>
+          <Link to="/admin/rifas/$id/resultados" params={{ id: rifa.id }}>
+            <ListChecks /> Resultados
+          </Link>
         </DropdownMenuItem>
         <DropdownMenuSub>
           <DropdownMenuSubTrigger className={ITEM}>

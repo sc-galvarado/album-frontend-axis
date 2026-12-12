@@ -1,4 +1,9 @@
-import type { BloqueSorteo, PantallaSorteo, ResultadoSorteo } from '@/types/raffles/raffles.type';
+import type {
+  AnulacionSorteo,
+  BloqueSorteo,
+  PantallaSorteo,
+  ResultadoSorteo,
+} from '@/types/raffles/raffles.type';
 
 /** El bloque que queda elegido al abrir: el siguiente pendiente (o el primero si no hay). */
 export function initialSelection(data: PantallaSorteo): string | null {
@@ -30,7 +35,8 @@ export function summarizePrizes(block: BloqueSorteo): string {
 
 function groupWinnerPrizes(block: BloqueSorteo): Array<{ nombre: string; cantidad: number }> {
   const counts = new Map<string, { nombre: string; cantidad: number }>();
-  for (const premio of block.premios) counts.set(premio.premioId, { nombre: premio.nombre, cantidad: 0 });
+  for (const premio of block.premios)
+    counts.set(premio.premioId, { nombre: premio.nombre, cantidad: 0 });
   for (const winner of block.ganadores) {
     const entry = counts.get(winner.premio.id) ?? { nombre: winner.premio.nombre, cantidad: 0 };
     entry.cantidad += 1;
@@ -72,4 +78,30 @@ export function applyDrawResult(data: PantallaSorteo, result: ResultadoSorteo): 
 /** El siguiente bloque pendiente (el que se va a sortear), o `null` si no queda ninguno. */
 export function nextPendingId(data: PantallaSorteo): string | null {
   return data.bloques.find((block) => block.estado === 'pendiente')?.id ?? null;
+}
+
+/**
+ * Pone la anulación de un sorteo en la pantalla cargada (el bloque vuelve a pendiente, sin
+ * ganadores) y recalcula las cifras, sin esperar a volver a pedirla.
+ */
+export function applyAnnul(data: PantallaSorteo, result: AnulacionSorteo): PantallaSorteo {
+  const annulled = data.bloques.find((block) => block.id === result.bloque.id);
+  const count = annulled?.ganadores.length ?? 0;
+  let firstPendingSeen = false;
+  const bloques = data.bloques.map((block): BloqueSorteo => {
+    const updated: BloqueSorteo =
+      block.id === result.bloque.id
+        ? { ...block, estado: 'pendiente', sorteadoEn: null, ganadores: [] }
+        : block;
+    const siguiente = updated.estado === 'pendiente' && !firstPendingSeen;
+    if (updated.estado === 'pendiente') firstPendingSeen = true;
+    return { ...updated, siguiente };
+  });
+  return {
+    ...data,
+    bloques,
+    elegibles: result.elegibles,
+    ganadoresTotal: Math.max(0, data.ganadoresTotal - count),
+    premiosPorSortear: data.premiosPorSortear + count,
+  };
 }

@@ -48,7 +48,10 @@ export interface SavedParticipante {
 
 /** Search params de la pantalla (lo que vive en la URL). */
 export type ParticipantesSearch = z.infer<typeof participantesSearchSchema>;
-export type ParticipantesFilter = NonNullable<ParticipantesSearch['estado']>;
+/** Lo que se elige en la pantalla (incluye Ganadores). */
+export type ParticipantesView = NonNullable<ParticipantesSearch['estado']>;
+/** Los filtros del listado de la API. */
+export type ParticipantesFilter = Exclude<ParticipantesView, 'ganadores'>;
 /** Params de GET /api/eventos/:eventoId/participantes. */
 export interface ParticipantesParams {
   buscar?: string;

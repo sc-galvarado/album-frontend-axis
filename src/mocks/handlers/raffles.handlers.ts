@@ -124,6 +124,7 @@ export function resetRafflesMock(): void {
   blockRequests.length = 0;
   winners = [];
   drawRequests.length = 0;
+  annulRequests.length = 0;
   drawLost = false;
 }
 
@@ -778,6 +779,8 @@ interface MockWinner {
   orden: number;
   boleto: number;
   nombre: string;
+  /** El participante del evento que ganó (`GET /eventos/:id/ganadores`). */
+  participantId: string;
 }
 
 let winners: MockWinner[] = [];
@@ -824,6 +827,7 @@ function recordWinners(block: MockBlock, blockSlots: MockSlot[]): void {
       orden: index + 1,
       boleto: ((count * 37 + 46) % 400) + 1,
       nombre: `${NAMES[count % NAMES.length] ?? 'Ganador'}${count >= NAMES.length ? ` ${Math.floor(count / NAMES.length) + 1}` : ''}`,
+      participantId: `00000000-0000-4000-a000-${String(count + 1).padStart(12, '0')}`,
     });
   });
 }
@@ -933,7 +937,8 @@ export const drawBlockHandler = http.post('/api/bloques/:bloqueId/sortear', ({ p
       'Los lugares de un bloque sorteado no se pueden cambiar.',
     );
   const blockSlots = slotsIn(raffle.id, block.id);
-  if (blockSlots.length === 0) return conflict('El bloque está vacío', 'Agregá lugares al bloque antes de sortearlo.');
+  if (blockSlots.length === 0)
+    return conflict('El bloque está vacío', 'Agregá lugares al bloque antes de sortearlo.');
   if (blockSlots.length > elegibles) {
     return HttpResponse.json(
       {
@@ -965,7 +970,191 @@ export const drawBlockHandler = http.post('/api/bloques/:bloqueId/sortear', ({ p
   });
 });
 
+/**
+ * Siembra un bloque sorteado con ganadores que son participantes del evento (para probar la marca
+ * "Ganó" de Participantes). Cada uno recibe un lugar del premio, en ese orden.
+ */
+export function seedDrawnBlock(
+  raffleId: string,
+  prizeId: string,
+  people: Array<{ participantId: string; boleto: number; nombre: string }>,
+): MockBlock {
+  const block = seedBlock(raffleId, { estado: 'sorteado', lugares: [[prizeId, people.length]] });
+  slotsIn(raffleId, block.id).forEach((slot, index) => {
+    const person = people[index];
+    if (!person) return;
+    winners.push({
+      blockId: block.id,
+      slotId: slot.id,
+      prizeId,
+      orden: index + 1,
+      boleto: person.boleto,
+      nombre: person.nombre,
+      participantId: person.participantId,
+    });
+  });
+  return block;
+}
+
+// --- Resultados y repetir sorteo (fase 4) ------------------------------------------------
+
+export const annulRequests: string[] = [];
+
+export const annulBlockHandler = http.post('/api/bloques/:bloqueId/anular', ({ params }) => {
+  if (!sessionOpen) return unauthorized();
+  const block = blocks.find((item) => item.id === String(params.bloqueId));
+  const raffle = block && getMockRaffle(block.raffleId);
+  if (!block || !raffle) {
+    return HttpResponse.json(
+      {
+        message: 'Puede que lo hayan eliminado. Actualizá la lista.',
+        data: null,
+        title: 'Bloque no encontrado',
+        success: false,
+        statusCode: 404,
+      },
+      { status: 404, headers },
+    );
+  }
+  annulRequests.push(block.id);
+  if (raffle.estado !== 'abierta')
+    return conflict('La rifa no está abierta', 'Abrila para sortear.');
+  if (block.estado !== 'sorteado')
+    return conflict(
+      'El bloque no está sorteado',
+      'Solo se puede repetir el sorteo de un bloque sorteado.',
+    );
+  const own = winnersOf(block);
+  winners = winners.filter((item) => item.blockId !== block.id);
+  block.estado = 'pendiente';
+  elegibles += own.length;
+  return ok(
+    200,
+    'Sorteo anulado',
+    `Anulamos el sorteo del bloque ${blocksOf(raffle.id).findIndex((item) => item.id === block.id) + 1}.`,
+    {
+      bloque: {
+        id: block.id,
+        numero: blocksOf(raffle.id).findIndex((item) => item.id === block.id) + 1,
+      },
+      elegibles,
+    },
+  );
+});
+
+function toResults(raffle: MockRaffle) {
+  const event = getEventMock(raffle.eventoId);
+  const own = blocksOf(raffle.id);
+  const drawn = own.filter((item) => item.estado === 'sorteado');
+  const drawnIds = new Set(drawn.map((item) => item.id));
+  const raffleSlots = slots.filter((item) => item.raffleId === raffle.id);
+  const left = raffleSlots.filter((item) => !(item.blockId && drawnIds.has(item.blockId)));
+  const counts = new Map<string, number>();
+  for (const slot of left) counts.set(slot.prizeId, (counts.get(slot.prizeId) ?? 0) + 1);
+  const byPrize = prizesOf(raffle.id);
+  const won = drawn.reduce((sum, item) => sum + winnersOf(item).length, 0);
+  return {
+    rifa: { id: raffle.id, nombre: raffle.nombre, fecha: raffle.fecha, estado: raffle.estado },
+    evento: { id: raffle.eventoId, nombre: event?.name ?? 'Evento' },
+    totales: {
+      premios: raffleSlots.length,
+      sorteados: won,
+      sinSortear: raffleSlots.length - won,
+      ganadores: won,
+    },
+    bloques: drawn.map((item) => ({
+      id: item.id,
+      numero: own.findIndex((candidate) => candidate.id === item.id) + 1,
+      sorteadoEn: '2026-12-20T21:00:00.000Z',
+      ganadores: toGanadores(item).map((ganador) => ({
+        ...ganador,
+        identidad: `0801-1990-${String(ganador.boleto).padStart(5, '0')}`,
+      })),
+    })),
+    sinSortear: byPrize
+      .filter((prize) => counts.has(prize.id))
+      .map((prize) => ({
+        premioId: prize.id,
+        nombre: prize.nombre,
+        cantidad: counts.get(prize.id) ?? 0,
+      })),
+  };
+}
+
+export const getResultsHandler = http.get('/api/rifas/:rifaId/resultados', ({ params }) => {
+  if (!sessionOpen) return unauthorized();
+  const raffle = getMockRaffle(String(params.rifaId));
+  if (!raffle) return raffleGone();
+  return ok(200, 'Resultados', 'Resultados de la rifa.', toResults(raffle));
+});
+
+export const getResultsCsvHandler = http.get('/api/rifas/:rifaId/resultados.csv', ({ params }) => {
+  if (!sessionOpen) return unauthorized();
+  const raffle = getMockRaffle(String(params.rifaId));
+  if (!raffle) return raffleGone();
+  const lines = ['bloque,orden,boleto,nombre,identidad,premio,sorteado'];
+  for (const block of toResults(raffle).bloques) {
+    for (const winner of block.ganadores) {
+      lines.push(
+        [
+          block.numero,
+          winner.orden,
+          winner.boleto,
+          winner.nombre,
+          winner.identidad,
+          winner.premio.nombre,
+          block.sorteadoEn,
+        ].join(','),
+      );
+    }
+  }
+  return new HttpResponse(`\uFEFF${lines.join('\n')}\n`, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="rifa-resultados.csv"',
+    },
+  });
+});
+
+export const getEventWinnersHandler = http.get('/api/eventos/:eventoId/ganadores', ({ params }) => {
+  if (!sessionOpen) return unauthorized();
+  const eventoId = String(params.eventoId);
+  if (!getEventMock(eventoId))
+    return HttpResponse.json(eventNotFoundBody, { status: 404, headers });
+  const list = raffles
+    .filter((raffle) => raffle.eventoId === eventoId)
+    .flatMap((raffle) =>
+      blocksOf(raffle.id)
+        .filter((block) => block.estado === 'sorteado')
+        .flatMap((block) =>
+          winnersOf(block).map((winner) => {
+            const prize = prizes.find((item) => item.id === winner.prizeId);
+            return {
+              eventParticipantId: winner.participantId,
+              boleto: winner.boleto,
+              nombre: winner.nombre,
+              premio: { id: winner.prizeId, nombre: prize?.nombre ?? 'Premio' },
+              rifa: { id: raffle.id, nombre: raffle.nombre },
+              bloque: {
+                id: block.id,
+                numero: blocksOf(raffle.id).findIndex((item) => item.id === block.id) + 1,
+              },
+              sorteadoEn: '2026-12-20T21:00:00.000Z',
+            };
+          }),
+        ),
+    );
+  return ok(200, 'Ganadores del evento', 'Ganadores de todas las rifas del evento.', {
+    ganadores: list,
+    total: list.length,
+  });
+});
+
 export const rafflesHandlers = [
+  annulBlockHandler,
+  getResultsHandler,
+  getResultsCsvHandler,
+  getEventWinnersHandler,
   getDrawScreenHandler,
   drawBlockHandler,
   splitBlocksHandler,

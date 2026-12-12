@@ -30,6 +30,7 @@ import { Route as AdminPanelEventosIndexRouteImport } from './routes/admin/_pane
 import { Route as AdminPanelRifasIndexRouteImport } from './routes/admin/_panel/rifas/index'
 import { Route as AdminPanelEventosIdFotosRouteImport } from './routes/admin/_panel/eventos/$id.fotos'
 import { Route as AdminPanelRifasIdBloquesRouteImport } from './routes/admin/_panel/rifas/$id.bloques'
+import { Route as AdminPanelRifasIdResultadosRouteImport } from './routes/admin/_panel/rifas/$id.resultados'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -137,6 +138,12 @@ const AdminPanelRifasIdBloquesRoute =
     path: '/rifas/$id/bloques',
     getParentRoute: () => AdminPanelRoute,
   } as any)
+const AdminPanelRifasIdResultadosRoute =
+  AdminPanelRifasIdResultadosRouteImport.update({
+    id: '/rifas/$id/resultados',
+    path: '/rifas/$id/resultados',
+    getParentRoute: () => AdminPanelRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/admin/rifas/': typeof AdminPanelRifasIndexRoute
   '/admin/eventos/$id/fotos': typeof AdminPanelEventosIdFotosRoute
   '/admin/rifas/$id/bloques': typeof AdminPanelRifasIdBloquesRoute
+  '/admin/rifas/$id/resultados': typeof AdminPanelRifasIdResultadosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -179,6 +187,7 @@ export interface FileRoutesByTo {
   '/admin/rifas': typeof AdminPanelRifasIndexRoute
   '/admin/eventos/$id/fotos': typeof AdminPanelEventosIdFotosRoute
   '/admin/rifas/$id/bloques': typeof AdminPanelRifasIdBloquesRoute
+  '/admin/rifas/$id/resultados': typeof AdminPanelRifasIdResultadosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -203,6 +212,7 @@ export interface FileRoutesById {
   '/admin/_panel/rifas/': typeof AdminPanelRifasIndexRoute
   '/admin/_panel/eventos/$id/fotos': typeof AdminPanelEventosIdFotosRoute
   '/admin/_panel/rifas/$id/bloques': typeof AdminPanelRifasIdBloquesRoute
+  '/admin/_panel/rifas/$id/resultados': typeof AdminPanelRifasIdResultadosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/admin/rifas/'
     | '/admin/eventos/$id/fotos'
     | '/admin/rifas/$id/bloques'
+    | '/admin/rifas/$id/resultados'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -247,6 +258,7 @@ export interface FileRouteTypes {
     | '/admin/rifas'
     | '/admin/eventos/$id/fotos'
     | '/admin/rifas/$id/bloques'
+    | '/admin/rifas/$id/resultados'
   id:
     | '__root__'
     | '/'
@@ -270,6 +282,7 @@ export interface FileRouteTypes {
     | '/admin/_panel/rifas/'
     | '/admin/_panel/eventos/$id/fotos'
     | '/admin/_panel/rifas/$id/bloques'
+    | '/admin/_panel/rifas/$id/resultados'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -434,6 +447,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPanelRifasIdBloquesRouteImport
       parentRoute: typeof AdminPanelRoute
     }
+    '/admin/_panel/rifas/$id/resultados': {
+      id: '/admin/_panel/rifas/$id/resultados'
+      path: '/rifas/$id/resultados'
+      fullPath: '/admin/rifas/$id/resultados'
+      preLoaderRoute: typeof AdminPanelRifasIdResultadosRouteImport
+      parentRoute: typeof AdminPanelRoute
+    }
   }
 }
 
@@ -473,6 +493,7 @@ interface AdminPanelRouteChildren {
   AdminPanelRifasIndexRoute: typeof AdminPanelRifasIndexRoute
   AdminPanelEventosIdFotosRoute: typeof AdminPanelEventosIdFotosRoute
   AdminPanelRifasIdBloquesRoute: typeof AdminPanelRifasIdBloquesRoute
+  AdminPanelRifasIdResultadosRoute: typeof AdminPanelRifasIdResultadosRoute
 }
 
 const AdminPanelRouteChildren: AdminPanelRouteChildren = {
@@ -482,6 +503,7 @@ const AdminPanelRouteChildren: AdminPanelRouteChildren = {
   AdminPanelRifasIndexRoute: AdminPanelRifasIndexRoute,
   AdminPanelEventosIdFotosRoute: AdminPanelEventosIdFotosRoute,
   AdminPanelRifasIdBloquesRoute: AdminPanelRifasIdBloquesRoute,
+  AdminPanelRifasIdResultadosRoute: AdminPanelRifasIdResultadosRoute,
 }
 
 const AdminPanelRouteWithChildren = AdminPanelRoute._addFileChildren(

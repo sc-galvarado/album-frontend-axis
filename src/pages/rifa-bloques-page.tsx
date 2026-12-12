@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, Pencil, Play } from 'lucide-react';
+import { ArrowLeft, ListChecks, Pencil, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -136,6 +136,11 @@ function RaffleDetail({ detail }: { detail: RifaDetalle }) {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="lg" disabled={closed} onClick={() => setEditing(true)}>
             <Pencil /> Editar
+          </Button>
+          <Button asChild variant="outline" size="lg">
+            <Link to="/admin/rifas/$id/resultados" params={{ id: rifa.id }}>
+              <ListChecks aria-hidden /> Resultados
+            </Link>
           </Button>
           <Button asChild size="lg">
             <a href={`/sorteo/${rifa.id}`} target="_blank" rel="noopener">

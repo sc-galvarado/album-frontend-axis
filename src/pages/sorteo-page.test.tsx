@@ -207,11 +207,9 @@ describe('/sorteo/$rifaId', () => {
       press(SPACE);
       await waitFor(() => expect(screen.queryByTestId('reveal')).not.toBeInTheDocument());
       // La lista de la derecha ya muestra los nombres y queda elegido el siguiente bloque.
-      expect(winnerRows().map((row) => within(row).getByTestId('winner-name').textContent)).toEqual([
-        'Ana Torres',
-        'Luis Hernández',
-        'María López',
-      ]);
+      expect(winnerRows().map((row) => within(row).getByTestId('winner-name').textContent)).toEqual(
+        ['Ana Torres', 'Luis Hernández', 'María López'],
+      );
       expect(blockButton(2)).toHaveAttribute('aria-current', 'true');
       expect(blockButton(1)).toHaveTextContent('Sorteado');
       expect(screen.getByTestId('stat-ganadores')).toHaveTextContent('3');
