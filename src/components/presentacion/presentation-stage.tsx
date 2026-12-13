@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 
 import { LogoUnoBadge } from '@/components/brand/logo-uno';
@@ -59,6 +59,7 @@ export function PresentationStage({ source, data, onReload, exitLink }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const { visible, poke } = useIdleControls();
   const fullscreen = useFullscreen(root);
+  const navigate = useNavigate();
   useWakeLock(true);
 
   const reload = async (): Promise<number | null> => {
@@ -128,6 +129,11 @@ export function PresentationStage({ source, data, onReload, exitLink }: Props) {
         fullscreen.toggle();
       } else if (event.key === 'Escape') {
         fullscreen.exit();
+        if (source.kind === 'admin') {
+          void navigate({ to: '/admin/eventos/$id/fotos', params: { id: source.eventoId } });
+        } else {
+          void navigate({ to: '/evento/$slug/album', params: { slug: source.slug } });
+        }
       }
     };
     window.addEventListener('keydown', onKey);

@@ -81,6 +81,12 @@ describe('/evento/$slug/presentacion', () => {
     expect(currentId()).toBe(ids[1]);
   });
 
+  it('Escape sale de la presentación y vuelve al álbum', async () => {
+    await open(2);
+    press('Escape');
+    await waitFor(() => expect(screen.queryByTestId('slide')).not.toBeInTheDocument());
+  });
+
   it('→ y ← pasan a la siguiente y a la anterior', async () => {
     const ids = await open(3);
     press('ArrowRight');
