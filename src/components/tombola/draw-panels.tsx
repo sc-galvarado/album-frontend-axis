@@ -1,5 +1,5 @@
 import { ticketLabel } from '@/features/raffles/draw-timing';
-import { blockPrizeCount, summarizePrizes } from '@/features/raffles/draw-screen';
+import { blockPrizeCount, isInProgress, summarizePrizes } from '@/features/raffles/draw-screen';
 import { pluralize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { BloqueTombola, Ganador } from '@/types/raffles/raffles.type';
@@ -7,6 +7,7 @@ import type { BloqueTombola, Ganador } from '@/types/raffles/raffles.type';
 import { Kbd } from '@/components/tombola/reveal-overlay';
 
 const BLOCK_MARK = {
+  'en-curso': 'En curso',
   siguiente: 'Siguiente',
   pendiente: 'Pendiente',
   sorteado: 'Sorteado',
@@ -38,7 +39,13 @@ export function BlocksPanel({
       >
         {blocks.map((block) => {
           const kind =
-            block.estado === 'sorteado' ? 'sorteado' : block.siguiente ? 'siguiente' : 'pendiente';
+            block.estado === 'sorteado'
+              ? 'sorteado'
+              : isInProgress(block)
+                ? 'en-curso'
+                : block.siguiente
+                  ? 'siguiente'
+                  : 'pendiente';
           const selected = block.id === selectedId;
           return (
             <li key={block.id} className="group-data-[fluid=true]/stage:snap-start">
@@ -70,6 +77,9 @@ export function BlocksPanel({
                 >
                   {kind === 'sorteado' ? '✓ ' : ''}
                   {BLOCK_MARK[kind]}
+                  {kind === 'en-curso'
+                    ? ` · ${block.ganadores.length} de ${blockPrizeCount(block)}`
+                    : ''}
                 </span>
                 <span
                   className={cn(
@@ -77,6 +87,7 @@ export function BlocksPanel({
                     selected ? 'text-secondary' : 'text-gris-uno',
                   )}
                 >
+                  {block.unoAUno ? '1 a 1 · ' : ''}
                   {pluralize(blockPrizeCount(block), 'premio', 'premios')}
                   {block.premios.length > 0 || block.ganadores.length > 0
                     ? ` · ${summarizePrizes(block)}`

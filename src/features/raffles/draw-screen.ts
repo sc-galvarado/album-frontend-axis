@@ -75,6 +75,45 @@ export function applyDrawResult(data: PantallaTombola, result: ResultadoSorteo):
   };
 }
 
+/** Un bloque 1 a 1 con ganadores y lugares sin ganador. */
+export function isInProgress(block: BloqueTombola): boolean {
+  return block.unoAUno && block.estado === 'pendiente' && block.ganadores.length > 0;
+}
+
+/**
+ * Pone una tirada 1 a 1 en la pantalla cargada: suma el ganador al bloque (que pasa a sorteado con
+ * la última) y recalcula las cifras. El próximo premio se desconoce hasta volver a pedir la pantalla.
+ */
+export function applyOneByOneResult(
+  data: PantallaTombola,
+  result: ResultadoSorteo,
+): PantallaTombola {
+  const count = result.ganadores.length;
+  let firstPendingSeen = false;
+  const bloques = data.bloques.map((block): BloqueTombola => {
+    const updated: BloqueTombola =
+      block.id === result.bloque.id
+        ? {
+            ...block,
+            estado: result.terminado ? 'sorteado' : 'pendiente',
+            sorteadoEn: result.terminado ? result.bloque.sorteadoEn : null,
+            siguientePremio: null,
+            ganadores: [...block.ganadores, ...result.ganadores],
+          }
+        : block;
+    const siguiente = updated.estado === 'pendiente' && !firstPendingSeen;
+    if (updated.estado === 'pendiente') firstPendingSeen = true;
+    return { ...updated, siguiente };
+  });
+  return {
+    ...data,
+    bloques,
+    elegibles: result.elegibles,
+    ganadoresTotal: data.ganadoresTotal + count,
+    premiosPorSortear: Math.max(0, data.premiosPorSortear - count),
+  };
+}
+
 /** El siguiente bloque pendiente (el que se va a sortear), o `null` si no queda ninguno. */
 export function nextPendingId(data: PantallaTombola): string | null {
   return data.bloques.find((block) => block.estado === 'pendiente')?.id ?? null;
@@ -91,7 +130,7 @@ export function applyAnnul(data: PantallaTombola, result: AnulacionSorteo): Pant
   const bloques = data.bloques.map((block): BloqueTombola => {
     const updated: BloqueTombola =
       block.id === result.bloque.id
-        ? { ...block, estado: 'pendiente', sorteadoEn: null, ganadores: [] }
+        ? { ...block, estado: 'pendiente', sorteadoEn: null, siguientePremio: null, ganadores: [] }
         : block;
     const siguiente = updated.estado === 'pendiente' && !firstPendingSeen;
     if (updated.estado === 'pendiente') firstPendingSeen = true;

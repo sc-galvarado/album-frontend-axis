@@ -7,6 +7,8 @@ import { SlotChip, WonChip } from '@/components/sorteos/slot-chip';
 import { SplitBar } from '@/components/sorteos/split-bar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { toastApiError } from '@/features/tanstack-query/query-client';
 import { findSlotBlock } from '@/features/raffles/raffle-detail';
 import { pluralize } from '@/lib/format';
@@ -18,6 +20,7 @@ import {
   useDeleteSlotMutation,
   useMoveSlotMutation,
   useReorderBlocksMutation,
+  useSetOneByOneMutation,
 } from '@/mutation/raffles/raffles.mutation';
 import type { Bloque, Lugar, SorteoDetalle } from '@/types/raffles/raffles.type';
 
@@ -27,12 +30,75 @@ const BLOCK_BADGE = {
   siguiente: 'border-transparent bg-brand text-brand-foreground',
   pendiente: 'border-border bg-transparent text-foreground',
   sorteado: 'border-border bg-muted text-muted-foreground',
+  'en-curso': 'border-brand bg-transparent text-brand',
 } as const;
+
+/** Un bloque 1 a 1 con ganadores y lugares sin ganador: bloqueado como uno sorteado. */
+function isPartial(block: Bloque): boolean {
+  return block.unoAUno && block.estado === 'pendiente' && block.ganadores.length > 0;
+}
+
+/** Con ganadores (sorteado o a medias) no se mueven lugares ni se cambia el switch. */
+function hasWinners(block: Bloque): boolean {
+  return block.estado === 'sorteado' || block.ganadores.length > 0;
+}
+
+/** El switch "Sorteo 1 a 1" de un bloque: se cambia mientras el bloque no tiene ganadores. */
+function OneByOneSwitch({
+  block,
+  closed,
+  pending,
+  onChange,
+}: {
+  block: Bloque;
+  closed: boolean;
+  pending: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const started = hasWinners(block);
+  const reason = closed
+    ? 'El sorteo está cerrado: volvé a abrirlo para cambiarlo.'
+    : started
+      ? 'El bloque ya empezó a sortearse. Volvé a sortearlo para cambiarlo.'
+      : 'Cada tirada saca un premio, con el rodillo de dígitos.';
+  const inputId = `uno-a-uno-${block.id}`;
+  return (
+    <div className="mt-3 flex items-start gap-3">
+      <Switch
+        id={inputId}
+        checked={block.unoAUno}
+        disabled={closed || started || pending}
+        onCheckedChange={onChange}
+        aria-describedby={`${inputId}-hint`}
+        data-testid="one-by-one-switch"
+      />
+      <div className="flex min-h-11 flex-col justify-center">
+        <Label htmlFor={inputId} className="text-sm font-semibold">
+          Sorteo 1 a 1
+        </Label>
+        <p id={`${inputId}-hint`} className="text-xs text-muted-foreground">
+          {reason}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function BlockBadge({ block }: { block: Bloque }) {
   const kind =
-    block.estado === 'sorteado' ? 'sorteado' : block.siguiente ? 'siguiente' : 'pendiente';
-  const label = { siguiente: 'Siguiente', pendiente: 'Pendiente', sorteado: 'Sorteado' }[kind];
+    block.estado === 'sorteado'
+      ? 'sorteado'
+      : isPartial(block)
+        ? 'en-curso'
+        : block.siguiente
+          ? 'siguiente'
+          : 'pendiente';
+  const label = {
+    siguiente: 'Siguiente',
+    pendiente: 'Pendiente',
+    sorteado: 'Sorteado',
+    'en-curso': `En curso · ${block.ganadores.length} de ${block.lugares.length}`,
+  }[kind];
   return (
     <span
       data-testid="block-state"
@@ -68,6 +134,7 @@ export function BlocksWorkspace({
   const deleteBlock = useDeleteBlockMutation(raffleId);
   const reorder = useReorderBlocksMutation(raffleId);
   const annul = useAnnulBlockMutation(raffleId);
+  const oneByOne = useSetOneByOneMutation(raffleId);
 
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -81,7 +148,8 @@ export function BlocksWorkspace({
   const names = new Map(detail.premios.map((premio) => [premio.id, premio.nombre]));
   const order = new Map(detail.premios.map((premio) => [premio.id, premio.orden]));
   const nameOf = (slot: Lugar) => names.get(slot.premioId) ?? 'Premio';
-  const pending = detail.bloques.filter((block) => block.estado === 'pendiente');
+  // Los bloques que se pueden reordenar: pendientes y sin ganadores (uno a medias queda donde está).
+  const pending = detail.bloques.filter((block) => !hasWinners(block));
 
   const moveTo = (slotId: string, target: string | null) => {
     if (findSlotBlock(detail, slotId) === target) return;
@@ -187,11 +255,12 @@ export function BlocksWorkspace({
 
         <ul className="flex flex-col gap-4" aria-label="Bloques">
           {detail.bloques.map((block, index) => {
-            const drawn = block.estado === 'sorteado';
+            const drawn = hasWinners(block);
+            const partial = isPartial(block);
             const pendingIndex = pending.findIndex((item) => item.id === block.id);
             const previous = detail.bloques[index - 1];
             const canUp =
-              !readOnly && !drawn && pendingIndex > 0 && previous?.estado !== 'sorteado';
+              !readOnly && !drawn && pendingIndex > 0 && !(previous && hasWinners(previous));
             const canDown =
               !readOnly && !drawn && pendingIndex >= 0 && pendingIndex < pending.length - 1;
             const droppable = !readOnly && !drawn;
@@ -213,6 +282,14 @@ export function BlocksWorkspace({
                       {pluralize(block.lugares.length, 'premio', 'premios')}
                     </span>
                     <BlockBadge block={block} />
+                    {block.unoAUno && (
+                      <span
+                        data-testid="block-one-by-one-mark"
+                        className="inline-flex items-center rounded-full border border-brand px-2.5 py-0.5 text-xs font-bold text-brand"
+                      >
+                        1 a 1
+                      </span>
+                    )}
                     {!readOnly && drawn && (
                       <Button
                         type="button"
@@ -312,7 +389,32 @@ export function BlocksWorkspace({
                         )
                       )}
                     </div>
-                    {!drawn && block.lugares.length > elegibles && (
+                    {partial && (
+                      <p
+                        data-testid="block-remaining"
+                        className="mt-2 text-sm text-muted-foreground"
+                      >
+                        Faltan{' '}
+                        {pluralize(
+                          block.lugares.length - block.ganadores.length,
+                          'premio',
+                          'premios',
+                        )}{' '}
+                        por sortear.
+                      </p>
+                    )}
+                    <OneByOneSwitch
+                      block={block}
+                      closed={readOnly}
+                      pending={oneByOne.isPending}
+                      onChange={(checked) =>
+                        oneByOne.mutate(
+                          { blockId: block.id, unoAUno: checked },
+                          { onError: toastApiError },
+                        )
+                      }
+                    />
+                    {!drawn && !block.unoAUno && block.lugares.length > elegibles && (
                       <p
                         data-testid="block-warning"
                         className="mt-2 rounded-md border border-primary bg-primary/20 px-3 py-2 text-sm font-medium text-primary-foreground"

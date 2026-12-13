@@ -188,6 +188,7 @@ export function seedBlock(
   options: {
     estado?: 'pendiente' | 'sorteado';
     lugares?: Array<[prizeId: string, count: number]>;
+    unoAUno?: boolean;
   } = {},
 ): MockBlock {
   const block: MockBlock = {
@@ -195,6 +196,7 @@ export function seedBlock(
     raffleId,
     position: blocksOf(raffleId).length + 1,
     estado: options.estado ?? 'pendiente',
+    unoAUno: options.unoAUno ?? false,
   };
   blocks.push(block);
   for (const [prizeId, count] of options.lugares ?? []) {
@@ -340,6 +342,7 @@ function toDetail(raffle: MockRaffle) {
       sorteadoEn: item.estado === 'sorteado' ? '2026-12-20T21:00:00.000Z' : null,
       lugares: slotsIn(raffle.id, item.id).map((slot) => ({ id: slot.id, premioId: slot.prizeId })),
       siguiente: item.id === firstPending?.id,
+      unoAUno: item.unoAUno === true,
       ganadores: toGanadores(item),
     })),
     sinAsignar: free.map((slot) => ({ id: slot.id, premioId: slot.prizeId })),
@@ -859,6 +862,25 @@ function winnersCount(raffleId: string): number {
   return blocksOf(raffleId).reduce((sum, item) => sum + winnersOf(item).length, 0);
 }
 
+/** El boleto más alto del evento en el mock: define los rodillos (#047 = 3). */
+export const MOCK_MAX_TICKET = 400;
+
+/** El próximo lugar sin ganador de un bloque 1 a 1 no terminado; `null` en los demás. */
+function nextPrize(block: MockBlock) {
+  if (!block.unoAUno || block.estado === 'sorteado') return null;
+  const all = slotsIn(block.raffleId, block.id);
+  const next = all.find((slot) => !winners.some((winner) => winner.slotId === slot.id));
+  const prize = next && prizes.find((candidate) => candidate.id === next.prizeId);
+  if (!next || !prize) return null;
+  return {
+    lugarId: next.id,
+    premio: { id: prize.id, nombre: prize.nombre, fotoUrl: toPremio(prize).fotoUrl },
+    numero:
+      all.length - all.filter((slot) => !winners.some((w) => w.slotId === slot.id)).length + 1,
+    total: all.length,
+  };
+}
+
 function toDrawScreen(raffle: MockRaffle) {
   const event = getEventMock(raffle.eventoId);
   const ownBlocks = blocksOf(raffle.id);
@@ -867,7 +889,10 @@ function toDrawScreen(raffle: MockRaffle) {
     ownBlocks.filter((item) => item.estado === 'pendiente').map((item) => item.id),
   );
   const pendingSlots = slots.filter(
-    (item) => item.blockId !== null && pendingIds.has(item.blockId),
+    (item) =>
+      item.blockId !== null &&
+      pendingIds.has(item.blockId) &&
+      !winners.some((winner) => winner.slotId === item.id),
   ).length;
   const won = winnersCount(raffle.id);
   return {
@@ -879,6 +904,7 @@ function toDrawScreen(raffle: MockRaffle) {
     },
     evento: { id: raffle.eventoId, nombre: event?.name ?? 'Evento' },
     elegibles,
+    boletoMaximo: MOCK_MAX_TICKET,
     premiosPorSortear: pendingSlots,
     ganadoresTotal: won,
     bloques: ownBlocks.map((item, index) => {
@@ -886,7 +912,7 @@ function toDrawScreen(raffle: MockRaffle) {
       for (const slot of slotsIn(raffle.id, item.id)) {
         grouped.set(slot.prizeId, (grouped.get(slot.prizeId) ?? 0) + 1);
       }
-      const own = item.estado === 'sorteado' ? winnersOf(item) : [];
+      const own = winnersOf(item);
       const fromWinners = new Map<string, number>();
       for (const winner of own) {
         fromWinners.set(winner.prizeId, (fromWinners.get(winner.prizeId) ?? 0) + 1);
@@ -898,6 +924,8 @@ function toDrawScreen(raffle: MockRaffle) {
         estado: item.estado,
         sorteadoEn: item.estado === 'sorteado' ? '2026-12-20T21:00:00.000Z' : null,
         siguiente: item.id === firstPending?.id,
+        unoAUno: item.unoAUno === true,
+        siguientePremio: nextPrize(item),
         premios: prizesOf(raffle.id)
           .filter((prize) => source.has(prize.id))
           .map((prize) => ({
@@ -918,6 +946,54 @@ export const getDrawScreenHandler = http.get('/api/sorteos/:sorteoId/tombola', (
   if (!raffle) return raffleGone();
   return ok(200, 'Tómbola', 'Datos de la tómbola.', toDrawScreen(raffle));
 });
+
+function pushOneWinner(block: MockBlock, slot: MockSlot, orden: number): void {
+  const count = winners.length;
+  winners.push({
+    blockId: block.id,
+    slotId: slot.id,
+    prizeId: slot.prizeId,
+    orden,
+    boleto: ((count * 37 + 46) % MOCK_MAX_TICKET) + 1,
+    nombre: `${NAMES[count % NAMES.length] ?? 'Ganador'}${count >= NAMES.length ? ` ${Math.floor(count / NAMES.length) + 1}` : ''}`,
+    participantId: `00000000-0000-4000-a000-${String(count + 1).padStart(12, '0')}`,
+  });
+}
+
+/** Deja un bloque 1 a 1 a medias: ya salieron los primeros `count` premios (en el orden del inventario). */
+export function seedOneByOneProgress(block: MockBlock, count: number): void {
+  slotsIn(block.raffleId, block.id)
+    .slice(0, count)
+    .forEach((slot, index) => pushOneWinner(block, slot, index + 1));
+  elegibles -= count;
+}
+
+/** Cuántas tiradas 1 a 1 se pueden hacer todavía (las pruebas fuerzan "sin elegibles" con 0). */
+function drawOne(block: MockBlock, blockSlots: MockSlot[], raffle: MockRaffle) {
+  if (elegibles < 1) return conflict('No hay elegibles', 'No quedan participantes elegibles.');
+  const own = winners.filter((item) => item.blockId === block.id);
+  const slot = blockSlots.find((candidate) => !own.some((item) => item.slotId === candidate.id));
+  if (!slot)
+    return conflict('El bloque ya se sorteó', 'Anulá el sorteo del bloque para repetirlo.');
+  pushOneWinner(block, slot, own.length + 1);
+  elegibles -= 1;
+  const remaining = blockSlots.length - own.length - 1;
+  if (remaining === 0) block.estado = 'sorteado';
+  const numero = blocksOf(raffle.id).findIndex((item) => item.id === block.id) + 1;
+  const lastWinner = winners[winners.length - 1];
+  const ganador = toGanadores(block).find((item) => item.orden === lastWinner?.orden);
+  if (drawLost) {
+    drawLost = false;
+    return HttpResponse.error();
+  }
+  return ok(200, 'Premio sorteado', `Sorteamos un premio del bloque ${numero}.`, {
+    bloque: { id: block.id, numero, sorteadoEn: '2026-12-20T21:00:00.000Z' },
+    ganadores: ganador ? [ganador] : [],
+    elegibles,
+    terminado: remaining === 0,
+    restantes: remaining,
+  });
+}
 
 export const drawBlockHandler = http.post('/api/bloques/:bloqueId/sortear', ({ params }) => {
   if (!sessionOpen) return unauthorized();
@@ -946,6 +1022,7 @@ export const drawBlockHandler = http.post('/api/bloques/:bloqueId/sortear', ({ p
   const blockSlots = slotsIn(raffle.id, block.id);
   if (blockSlots.length === 0)
     return conflict('El bloque está vacío', 'Agregá lugares al bloque antes de sortearlo.');
+  if (block.unoAUno) return drawOne(block, blockSlots, raffle);
   if (blockSlots.length > elegibles) {
     return HttpResponse.json(
       {
@@ -1026,7 +1103,7 @@ export const annulBlockHandler = http.post('/api/bloques/:bloqueId/anular', ({ p
   annulRequests.push(block.id);
   if (raffle.estado !== 'abierto')
     return conflict('El sorteo no está abierto', 'Abrilo para sortear.');
-  if (block.estado !== 'sorteado')
+  if (block.estado !== 'sorteado' && !winners.some((item) => item.blockId === block.id))
     return conflict(
       'El bloque no está sorteado',
       'Solo se puede volver a sortear un bloque sorteado.',
@@ -1052,10 +1129,16 @@ export const annulBlockHandler = http.post('/api/bloques/:bloqueId/anular', ({ p
 function toResults(raffle: MockRaffle) {
   const event = getEventMock(raffle.eventoId);
   const own = blocksOf(raffle.id);
-  const drawn = own.filter((item) => item.estado === 'sorteado');
+  const drawn = own.filter(
+    (item) => item.estado === 'sorteado' || winners.some((winner) => winner.blockId === item.id),
+  );
   const drawnIds = new Set(drawn.map((item) => item.id));
   const raffleSlots = slots.filter((item) => item.raffleId === raffle.id);
-  const left = raffleSlots.filter((item) => !(item.blockId && drawnIds.has(item.blockId)));
+  const left = raffleSlots.filter(
+    (item) =>
+      !(item.blockId && drawnIds.has(item.blockId)) &&
+      !winners.some((winner) => winner.slotId === item.id),
+  );
   const counts = new Map<string, number>();
   for (const slot of left) counts.set(slot.prizeId, (counts.get(slot.prizeId) ?? 0) + 1);
   const byPrize = prizesOf(raffle.id);
@@ -1072,7 +1155,9 @@ function toResults(raffle: MockRaffle) {
     bloques: drawn.map((item) => ({
       id: item.id,
       numero: own.findIndex((candidate) => candidate.id === item.id) + 1,
-      sorteadoEn: '2026-12-20T21:00:00.000Z',
+      sorteadoEn: item.estado === 'sorteado' ? '2026-12-20T21:00:00.000Z' : null,
+      completo: item.estado === 'sorteado',
+      total: slotsIn(raffle.id, item.id).length,
       ganadores: toGanadores(item).map((ganador) => ({
         ...ganador,
         identidad: `0801-1990-${String(ganador.boleto).padStart(5, '0')}`,
@@ -1135,7 +1220,10 @@ export const getEventWinnersHandler = http.get('/api/eventos/:eventoId/ganadores
     .filter((raffle) => raffle.eventoId === eventoId)
     .flatMap((raffle) =>
       blocksOf(raffle.id)
-        .filter((block) => block.estado === 'sorteado')
+        .filter(
+          (block) =>
+            block.estado === 'sorteado' || winners.some((winner) => winner.blockId === block.id),
+        )
         .flatMap((block) =>
           winnersOf(block).map((winner) => {
             const prize = prizes.find((item) => item.id === winner.prizeId);
@@ -1160,7 +1248,41 @@ export const getEventWinnersHandler = http.get('/api/eventos/:eventoId/ganadores
   });
 });
 
+// --- Bloques 1 a 1 (feature 5, fase 1) -----------------------------------------------------
+
+/** `PUT /api/bloques/:id/uno-a-uno`: el switch; `409` si el sorteo está cerrado o el bloque ya empezó. */
+export const setOneByOneHandler = http.put(
+  '/api/bloques/:bloqueId/uno-a-uno',
+  async ({ params, request }) => {
+    if (!sessionOpen) return unauthorized();
+    const block = blocks.find((item) => item.id === String(params.bloqueId));
+    const raffle = block && getMockRaffle(block.raffleId);
+    if (!block || !raffle) {
+      return HttpResponse.json(
+        {
+          message: 'Puede que lo hayan eliminado. Actualizá la lista.',
+          data: null,
+          title: 'Bloque no encontrado',
+          success: false,
+          statusCode: 404,
+        },
+        { status: 404, headers },
+      );
+    }
+    const body = (await request.json().catch(() => ({}))) as { unoAUno?: unknown };
+    blockRequests.push({ route: 'uno-a-uno', body });
+    if (typeof body.unoAUno !== 'boolean')
+      return invalid('unoAUno', 'Indicá si el bloque se sortea 1 a 1.');
+    if (raffle.estado === 'cerrado') return closed();
+    if (block.estado === 'sorteado' || winners.some((item) => item.blockId === block.id))
+      return conflict('El bloque ya empezó a sortearse', 'El bloque ya empezó a sortearse.');
+    block.unoAUno = body.unoAUno;
+    return detailOk(raffle, 'Bloque guardado', 'El bloque quedó guardado.');
+  },
+);
+
 export const rafflesHandlers = [
+  setOneByOneHandler,
   annulBlockHandler,
   getResultsHandler,
   getResultsCsvHandler,

@@ -37,3 +37,36 @@ export function drumEndsAt(total: number, reduced: boolean): number {
 export function ticketLabel(boleto: number): string {
   return String(boleto).padStart(3, '0');
 }
+
+// --- Rodillo de dígitos (bloque 1 a 1) -------------------------------------------------------
+/** Lo que dura el giro completo: frena el último rodillo a los 4 s. */
+export const REEL_TOTAL_MS = 4_000;
+/** Entre que frena un rodillo y el siguiente (de izquierda a derecha). */
+export const REEL_STEP_MS = 700;
+/** Cada cuánto cambian los dígitos de relleno de un rodillo que gira. */
+export const REEL_TICK_MS = 70;
+/** Después de frenar el último rodillo, antes de revelar el nombre. */
+export const REEL_REVEAL_MS = 500;
+/** Cantidad mínima de rodillos (#047 = 3). */
+export const MIN_REELS = 3;
+
+/** Cuándo (desde que empieza el giro) frena el rodillo `index` (desde 0) de `count`. */
+export function reelStopAt(index: number, count: number, reduced: boolean): number {
+  if (reduced) return 0;
+  return Math.max(REEL_STEP_MS, REEL_TOTAL_MS - (count - 1 - index) * REEL_STEP_MS);
+}
+
+/** Cuándo termina el giro y se revela al ganador. */
+export function reelsEndAt(count: number, reduced: boolean): number {
+  return reelStopAt(count - 1, count, reduced) + (reduced ? 0 : REEL_REVEAL_MS);
+}
+
+/** Cuántos rodillos hacen falta: los dígitos del boleto más alto, y al menos 3. */
+export function reelCount(maxTicket: number, ...tickets: number[]): number {
+  return Math.max(MIN_REELS, ...[maxTicket, ...tickets].map((value) => String(value).length));
+}
+
+/** El boleto como dígitos, rellenado con ceros a `count` (`47`, 3 → `047`). */
+export function ticketDigits(boleto: number, count: number): string[] {
+  return String(boleto).padStart(count, '0').split('');
+}

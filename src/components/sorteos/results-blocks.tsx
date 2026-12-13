@@ -86,13 +86,23 @@ function WinnersTable({ ganadores }: { ganadores: GanadorResultado[] }) {
   );
 }
 
-/** Una tarjeta por bloque sorteado: `Bloque N · <hora>` y sus ganadores. */
+/**
+ * Una tarjeta por bloque con ganadores: `Bloque N · <hora>` y sus ganadores. Un bloque 1 a 1 a
+ * medias dice `En curso · 2 de 5` en lugar de la hora.
+ */
 export function ResultBlockCard({ bloque }: { bloque: BloqueResultado }) {
   return (
     <Card data-testid="result-block" className="gap-3 py-5">
       <CardHeader className="px-5">
         <CardTitle className="text-lg">
-          Bloque {bloque.numero} · {formatTime(bloque.sorteadoEn)}
+          Bloque {bloque.numero} ·{' '}
+          {bloque.completo && bloque.sorteadoEn ? (
+            formatTime(bloque.sorteadoEn)
+          ) : (
+            <span data-testid="result-in-progress">
+              En curso · {bloque.ganadores.length} de {bloque.total}
+            </span>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent className="px-5">

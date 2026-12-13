@@ -139,8 +139,30 @@ export const blockSchema = z.object({
   sorteadoEn: z.string().nullable(),
   lugares: z.array(slotSchema),
   siguiente: z.boolean(),
-  /** En el orden de salida si el bloque está sorteado; `[]` si está pendiente (el panel los muestra como `premio → nombre`). */
+  /** Feature 5: el bloque se sortea de a un premio por tirada. */
+  unoAUno: z.boolean(),
+  /**
+   * En el orden de salida si el bloque está sorteado; `[]` si está pendiente (el panel los muestra
+   * como `premio → nombre`). Un bloque 1 a 1 a medias trae los que ya salieron.
+   */
   ganadores: z.array(winnerSchema),
+});
+
+// --- Bloques 1 a 1 (feature 5, fase 1) ----------------------------------------------------
+// Copia de la sección "Feature 5, fase 1: bloques 1 a 1" de `docs/api/contratos.md`.
+
+/** Body de PUT /api/bloques/:bloqueId/uno-a-uno */
+export const oneByOneBodySchema = z.object({
+  unoAUno: z.boolean({ message: 'Indicá si el bloque se sortea 1 a 1.' }),
+});
+
+/** El próximo lugar a sortear de un bloque 1 a 1 no terminado. */
+export const nextPrizeSchema = z.object({
+  lugarId: z.uuid(),
+  premio: z.object({ id: z.uuid(), nombre: z.string(), fotoUrl: z.string().nullable() }),
+  /** El número de la tirada (1..total). */
+  numero: z.number().int().min(1),
+  total: z.number().int().min(1),
 });
 
 /** Body de POST /api/sorteos/:sorteoId/bloques/dividir */
@@ -188,6 +210,9 @@ export const drawBlockSchema = z.object({
   estado: z.enum(BLOCK_STATES),
   sorteadoEn: z.string().nullable(),
   siguiente: z.boolean(),
+  unoAUno: z.boolean(),
+  /** Solo un bloque 1 a 1 no terminado; `null` en los demás. */
+  siguientePremio: nextPrizeSchema.nullable(),
   premios: z.array(
     z.object({
       premioId: z.uuid(),
@@ -196,7 +221,7 @@ export const drawBlockSchema = z.object({
       cantidad: z.number().int().min(1),
     }),
   ),
-  /** En el orden de salida si el bloque está sorteado; `[]` si está pendiente. */
+  /** En el orden de salida si está sorteado; `[]` si está pendiente; los que ya salieron en un 1 a 1 a medias. */
   ganadores: z.array(winnerSchema),
 });
 
@@ -210,6 +235,8 @@ export const drawScreenDataSchema = z.object({
   }),
   evento: z.object({ id: z.uuid(), nombre: z.string() }),
   elegibles: z.number().int().min(0),
+  /** El boleto más alto del evento: define cuántos rodillos de dígitos se dibujan. */
+  boletoMaximo: z.number().int().min(0),
   premiosPorSortear: z.number().int().min(0),
   ganadoresTotal: z.number().int().min(0),
   bloques: z.array(drawBlockSchema),
@@ -225,6 +252,10 @@ export const drawResultDataSchema = z.object({
   ganadores: z.array(winnerSchema),
   /** Los que quedan después del sorteo. */
   elegibles: z.number().int().min(0),
+  /** Solo en un bloque 1 a 1: `true` con la tirada del último lugar. */
+  terminado: z.boolean().optional(),
+  /** Solo en un bloque 1 a 1: los lugares que quedan por sortear. */
+  restantes: z.number().int().min(0).optional(),
 });
 
 // --- Resultados y volver a sortear (fase 4) ---------------------------------------------------
@@ -243,7 +274,12 @@ export const resultWinnerSchema = winnerSchema.extend({ identidad: z.string() })
 export const resultBlockSchema = z.object({
   id: z.uuid(),
   numero: z.number().int().min(1),
-  sorteadoEn: z.string(),
+  /** `null` en un bloque 1 a 1 a medias. */
+  sorteadoEn: z.string().nullable(),
+  /** `false` en un bloque 1 a 1 a medias. */
+  completo: z.boolean(),
+  /** Los lugares del bloque (`En curso · 2 de 5`). */
+  total: z.number().int().min(1),
   ganadores: z.array(resultWinnerSchema),
 });
 

@@ -17,6 +17,7 @@ import {
   moveSlot,
   reorderBlocks,
   reorderPrizes,
+  setBlockOneByOne,
   setRaffleState,
   splitBlocks,
   updatePrize,
@@ -232,6 +233,18 @@ export function useDeleteBlockMutation(raffleId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (blockId: string) => deleteBlock(blockId),
+    meta: QUIET,
+    onSuccess: (detail) => replaceDetail(queryClient, raffleId, detail),
+    onError: () => refreshDetail(queryClient, raffleId),
+  });
+}
+
+/** El switch "Sorteo 1 a 1" de un bloque: responde con el detalle completo. */
+export function useSetOneByOneMutation(raffleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ blockId, unoAUno }: { blockId: string; unoAUno: boolean }) =>
+      setBlockOneByOne(blockId, unoAUno),
     meta: QUIET,
     onSuccess: (detail) => replaceDetail(queryClient, raffleId, detail),
     onError: () => refreshDetail(queryClient, raffleId),

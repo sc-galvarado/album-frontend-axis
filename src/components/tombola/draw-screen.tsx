@@ -5,18 +5,30 @@ import { LogoUnoBadge } from '@/components/brand/logo-uno';
 import { AnnulConfirm } from '@/components/tombola/annul-confirm';
 import { BlocksPanel, WinnersPanel } from '@/components/tombola/draw-panels';
 import { Confetti, type ConfettiBurst } from '@/components/tombola/confetti';
+import { OneByOneStage } from '@/components/tombola/one-by-one-stage';
 import { Kbd, RevealOverlay } from '@/components/tombola/reveal-overlay';
 import { Tombola } from '@/components/tombola/tombola';
 import { getApiErrorInfo } from '@/features/axios/helpers/api-error.helper';
 import {
   applyAnnul,
   applyDrawResult,
+  applyOneByOneResult,
   blockPrizeCount,
   initialSelection,
+  isInProgress,
   nextPendingId,
   summarizePrizes,
 } from '@/features/raffles/draw-screen';
-import { SPIN_MS, ballOutAt, drumEndsAt, ticketLabel } from '@/features/raffles/draw-timing';
+import {
+  SPIN_MS,
+  ballOutAt,
+  drumEndsAt,
+  reelCount,
+  reelStopAt,
+  reelsEndAt,
+  ticketDigits,
+  ticketLabel,
+} from '@/features/raffles/draw-timing';
 import { useFullscreen } from '@/hooks/use-fullscreen';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { STAGE_HEIGHT, STAGE_WIDTH, useStageScale } from '@/hooks/use-stage-scale';
@@ -29,6 +41,15 @@ import type { Ganador, PantallaTombola, ResultadoSorteo } from '@/types/raffles/
 type Phase =
   | { kind: 'idle' }
   | { kind: 'requesting' }
+  | {
+      kind: 'reels';
+      blockId: string;
+      numero: number;
+      winner: Ganador;
+      terminado: boolean;
+      count: number;
+      prize: OneByOnePrize;
+    }
   | { kind: 'tombola'; blockId: string; numero: number; winners: Ganador[] }
   | {
       kind: 'reveal';
@@ -37,6 +58,22 @@ type Phase =
       winners: Ganador[];
       index: number;
     };
+
+/** El premio de una tirada 1 a 1: `Premio 3 de 5`. */
+interface OneByOnePrize {
+  nombre: string;
+  fotoUrl: string | null;
+  numero: number;
+  total: number;
+}
+
+/** La última tirada 1 a 1 ya revelada: se queda en pantalla hasta la siguiente. */
+interface OneByOneShown {
+  blockId: string;
+  winner: Ganador;
+  count: number;
+  prize: OneByOnePrize;
+}
 
 interface Notice {
   title: string;
@@ -89,6 +126,8 @@ export function DrawScreen({
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [out, setOut] = useState(0);
   const [spinning, setSpinning] = useState(false);
+  const [stopped, setStopped] = useState(0);
+  const [shown, setShown] = useState<OneByOneShown | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lastDrawn, setLastDrawn] = useState<{ numero: number; winners: Ganador[] } | null>(null);
   const [confirmingAnnul, setConfirmingAnnul] = useState(false);
@@ -102,9 +141,11 @@ export function DrawScreen({
   const open = data.sorteo.estado === 'abierto';
   const prizeCount = selected ? blockPrizeCount(selected) : 0;
   const drawn = selected?.estado === 'sorteado';
+  const oneByOne = !!selected?.unoAUno;
+  const partial = !!selected && isInProgress(selected);
   const idle = phase.kind === 'idle';
   const canDraw = idle && open && !!selected && !drawn && prizeCount > 0 && !confirmingAnnul;
-  const canAnnul = idle && open && drawn && !confirmingAnnul;
+  const canAnnul = idle && open && (drawn || partial) && !confirmingAnnul;
 
   const confetti = useCallback(
     (count: number) => {
@@ -133,9 +174,29 @@ export function DrawScreen({
 
   /** La respuesta se perdió: se vuelve a pedir la pantalla y, si el bloque quedó sorteado, se revela. */
   const recover = useCallback(
-    async (blockId: string) => {
+    async (blockId: string, previousWinners: number) => {
       const fresh = await onReload();
       const block = fresh?.bloques.find((item) => item.id === blockId);
+      const lastWinner = block?.ganadores[block.ganadores.length - 1];
+      if (fresh && block?.unoAUno && lastWinner && block.ganadores.length > previousWinners) {
+        // La tirada sí se guardó: se muestra el resultado sin el giro.
+        setNotice(null);
+        setShown({
+          blockId,
+          winner: lastWinner,
+          count: reelCount(fresh.boletoMaximo, lastWinner.boleto),
+          prize: {
+            nombre: lastWinner.premio.nombre,
+            fotoUrl: lastWinner.premio.fotoUrl,
+            numero: block.ganadores.length,
+            total: blockPrizeCount(block),
+          },
+        });
+        busy.current = false;
+        setPhase({ kind: 'idle' });
+        confetti(block.estado === 'sorteado' ? 260 : 150);
+        return;
+      }
       if (block && block.estado === 'sorteado' && block.ganadores.length > 0) {
         setNotice(null);
         setPhase({
@@ -159,11 +220,42 @@ export function DrawScreen({
     if (busy.current || !canDraw || !selected) return;
     busy.current = true;
     const blockId = selected.id;
+    const previousWinners = selected.ganadores.length;
+    const upcoming = selected.siguientePremio;
+    const single = selected.unoAUno;
     setNotice(null);
     setPhase({ kind: 'requesting' });
     draw.mutate(blockId, {
       onSuccess: (response) => {
         result.current = response;
+        const winner = response.ganadores[0];
+        if (single && winner) {
+          const count = reelCount(data.boletoMaximo, winner.boleto);
+          setShown(null);
+          setStopped(0);
+          setPhase({
+            kind: 'reels',
+            blockId,
+            numero: response.bloque.numero,
+            winner,
+            terminado: response.terminado === true,
+            count,
+            prize: upcoming
+              ? {
+                  nombre: upcoming.premio.nombre,
+                  fotoUrl: upcoming.premio.fotoUrl,
+                  numero: upcoming.numero,
+                  total: upcoming.total,
+                }
+              : {
+                  nombre: winner.premio.nombre,
+                  fotoUrl: winner.premio.fotoUrl,
+                  numero: winner.orden,
+                  total: previousWinners + (response.restantes ?? 0) + 1,
+                },
+          });
+          return;
+        }
         const winners = [...response.ganadores].sort((a, b) => a.orden - b.orden);
         setOut(0);
         setSpinning(true);
@@ -173,7 +265,7 @@ export function DrawScreen({
       onError: (error) => {
         const info = getApiErrorInfo(error);
         if (info.status === 0) {
-          void recover(blockId);
+          void recover(blockId, previousWinners);
           return;
         }
         busy.current = false;
@@ -182,7 +274,7 @@ export function DrawScreen({
         void onReload();
       },
     });
-  }, [canDraw, draw, onReload, recover, selected]);
+  }, [canDraw, data.boletoMaximo, draw, onReload, recover, selected]);
 
   // La tómbola: el bombo gira, salen las bolas una tras otra y se abre la revelación.
   useEffect(() => {
@@ -206,6 +298,43 @@ export function DrawScreen({
     );
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [phase, reduced, confetti]);
+
+  /** Frenó el último rodillo: se guarda la tirada en la pantalla y se muestra al ganador. */
+  const finishReels = () => {
+    if (phase.kind !== 'reels') return;
+    const response = result.current;
+    result.current = null;
+    if (response) {
+      queryClient.setQueryData(raffleKeys.draw(raffleId), applyOneByOneResult(data, response));
+    }
+    setShown({
+      blockId: phase.blockId,
+      winner: phase.winner,
+      count: phase.count,
+      prize: phase.prize,
+    });
+    setPhase({ kind: 'idle' });
+    busy.current = false;
+    confetti(phase.terminado ? 260 : 150);
+    void onReload();
+  };
+  const finishRef = useRef(finishReels);
+  useEffect(() => {
+    finishRef.current = finishReels;
+  });
+
+  // El rodillo: giran juntos y frenan de izquierda a derecha; al frenar el último se revela.
+  useEffect(() => {
+    if (phase.kind !== 'reels') return;
+    const timers: number[] = [];
+    for (let index = 0; index < phase.count; index += 1) {
+      timers.push(
+        window.setTimeout(() => setStopped(index + 1), reelStopAt(index, phase.count, reduced)),
+      );
+    }
+    timers.push(window.setTimeout(() => finishRef.current(), reelsEndAt(phase.count, reduced)));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [phase, reduced]);
 
   const closeReveal = useCallback(() => {
     if (phase.kind !== 'reveal') return;
@@ -234,6 +363,7 @@ export function DrawScreen({
         queryClient.setQueryData(raffleKeys.draw(raffleId), applyAnnul(data, response));
         setLastDrawn((current) => (current?.numero === numero ? null : current));
         setSelectedId(blockId);
+        setShown((current) => (current?.blockId === blockId ? null : current));
         setNotice(null);
         setConfirmingAnnul(false);
         void onReload();
@@ -275,7 +405,7 @@ export function DrawScreen({
         key.toLowerCase() === 'f';
       if (!known) return;
       event.preventDefault();
-      if (phase.kind === 'requesting' || phase.kind === 'tombola') return; // nada mientras corre
+      if (phase.kind === 'requesting' || phase.kind === 'tombola' || phase.kind === 'reels') return; // nada mientras corre
       if (phase.kind === 'reveal') {
         if (FORWARD_KEYS.has(key) && !event.repeat) step(1);
         else if (BACK_KEYS.has(key)) step(-1);
@@ -309,7 +439,11 @@ export function DrawScreen({
     winners = phase.winners;
     revealedUpTo = phase.index;
     winnersTitle = `Ganadores · Bloque ${phase.numero}`;
-  } else if (drawn && selected) {
+  } else if (phase.kind === 'reels') {
+    winners = selected?.ganadores ?? [];
+    revealedUpTo = winners.length;
+    winnersTitle = `Ganadores · Bloque ${phase.numero}`;
+  } else if ((drawn || partial) && selected) {
     winners = selected.ganadores;
     revealedUpTo = winners.length;
     winnersTitle = `Ganadores · Bloque ${selected.numero}`;
@@ -321,7 +455,9 @@ export function DrawScreen({
   const winnersHint =
     phase.kind === 'tombola'
       ? 'Saliendo de la tómbola…'
-      : 'Salen de la lista y no vuelven a participar';
+      : phase.kind === 'reels'
+        ? 'Girando el rodillo…'
+        : 'Salen de la lista y no vuelven a participar';
 
   const exits =
     phase.kind === 'tombola'
@@ -342,9 +478,28 @@ export function DrawScreen({
 
   const buttonLabel = drawn
     ? 'Sorteado'
-    : phase.kind === 'requesting'
+    : phase.kind === 'requesting' || phase.kind === 'reels'
       ? 'Sorteando…'
-      : 'Sortear bloque';
+      : oneByOne
+        ? 'Sortear premio'
+        : 'Sortear bloque';
+
+  // Bloque 1 a 1: el rodillo, el premio de la tirada y, al frenar, el ganador.
+  const shownHere = shown && shown.blockId === selected?.id ? shown : null;
+  const reelsPhase = phase.kind === 'reels' ? phase : null;
+  const reelsCount = reelsPhase?.count ?? shownHere?.count ?? reelCount(data.boletoMaximo);
+  const reelsWinner = reelsPhase?.winner ?? shownHere?.winner ?? null;
+  const reelsPrize = reelsPhase?.prize ?? shownHere?.prize ?? null;
+  const upcoming = selected?.siguientePremio ?? null;
+  const upcomingPrize: OneByOnePrize | null = upcoming
+    ? {
+        nombre: upcoming.premio.nombre,
+        fotoUrl: upcoming.premio.fotoUrl,
+        numero: upcoming.numero,
+        total: upcoming.total,
+      }
+    : null;
+  const stagePrize = reelsPrize ?? upcomingPrize;
 
   const stageStyle = fluid
     ? undefined
@@ -423,19 +578,42 @@ export function DrawScreen({
                     (drawn
                       ? 'Este bloque ya se sorteó'
                       : prizeCount > 0
-                        ? `${prizeCount} premios para ${prizeCount} personas · ${summarizePrizes(selected)}`
+                        ? oneByOne
+                          ? `Sorteo 1 a 1 · ${prizeCount} premios, uno por tirada · ${summarizePrizes(selected)}`
+                          : `${prizeCount} premios para ${prizeCount} personas · ${summarizePrizes(selected)}`
                         : '')}
                 </div>
               </div>
 
               <div className="relative h-[640px] w-[1000px] group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:w-full">
-                <Tombola
-                  key={drumRun}
-                  spinning={spinning}
-                  exits={exits}
-                  total={drumTotal}
-                  reduced={reduced}
-                />
+                {oneByOne ? (
+                  <OneByOneStage
+                    label={stagePrize ? `Premio ${stagePrize.numero} de ${stagePrize.total}` : null}
+                    prize={stagePrize}
+                    count={reelsCount}
+                    digits={reelsWinner ? ticketDigits(reelsWinner.boleto, reelsCount) : null}
+                    stopped={reelsPhase ? stopped : reelsCount}
+                    spinning={!!reelsPhase && !reduced && stopped < reelsCount}
+                    revealed={
+                      shownHere
+                        ? {
+                            nombre: shownHere.winner.nombre,
+                            premio: shownHere.winner.premio.nombre,
+                          }
+                        : null
+                    }
+                    note={drawn ? 'Este bloque ya se sorteó' : 'Este bloque no tiene premios'}
+                    reduced={reduced}
+                  />
+                ) : (
+                  <Tombola
+                    key={drumRun}
+                    spinning={spinning}
+                    exits={exits}
+                    total={drumTotal}
+                    reduced={reduced}
+                  />
+                )}
                 {notice && (
                   <div
                     role="alert"
@@ -479,7 +657,7 @@ export function DrawScreen({
                     <Kbd>Espacio</Kbd>
                   </span>
                 </div>
-                {drawn && (
+                {(drawn || partial) && (
                   <button
                     type="button"
                     data-testid="annul-button"
@@ -504,7 +682,9 @@ export function DrawScreen({
               empty={
                 phase.kind === 'tombola'
                   ? 'Las bolas están por salir…'
-                  : 'Elegí un bloque y presioná Espacio: se sortean todos sus premios de una vez.'
+                  : oneByOne
+                    ? 'Presioná Espacio: se sortea un premio por tirada.'
+                    : 'Elegí un bloque y presioná Espacio: se sortean todos sus premios de una vez.'
               }
             />
           </div>
@@ -531,7 +711,7 @@ export function DrawScreen({
         </div>
       </div>
       <p className="sr-only" aria-live="polite">
-        {phase.kind === 'tombola' ? 'Sorteando el bloque' : ''}
+        {phase.kind === 'tombola' || phase.kind === 'reels' ? 'Sorteando el bloque' : ''}
       </p>
     </div>
   );

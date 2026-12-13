@@ -143,6 +143,12 @@ export async function deleteSlot(slotId: string): Promise<SorteoDetalle> {
   return parseApiData(raffleDetailDataSchema, response);
 }
 
+/** PUT /api/bloques/:bloqueId/uno-a-uno: el switch "Sorteo 1 a 1" (solo sin ganadores). */
+export async function setBlockOneByOne(blockId: string, unoAUno: boolean): Promise<SorteoDetalle> {
+  const response = await api.put<unknown>(`/bloques/${id(blockId)}/uno-a-uno`, { unoAUno });
+  return parseApiData(raffleDetailDataSchema, response);
+}
+
 // --- Sorteo (fase 3) -------------------------------------------------------------------
 
 /** GET /api/sorteos/:sorteoId/tombola: lo que necesita la tómbola. */
@@ -155,7 +161,7 @@ export async function getDrawScreen(
 }
 
 /**
- * POST /api/bloques/:bloqueId/sortear: el backend elige y guarda a todos los ganadores del bloque.
+ * POST /api/bloques/:bloqueId/sortear: el backend elige y guarda a todos los ganadores del bloque (a uno solo en un bloque 1 a 1).
  * Nunca se reintenta: si la respuesta se pierde, se vuelve a pedir la pantalla.
  */
 export async function drawBlock(blockId: string): Promise<ResultadoSorteo> {
