@@ -407,7 +407,7 @@ test('detalle: pasar a la siguiente con →, autor, descarga y volver a la grill
       await expectShowing(page, target);
     }
 
-    // La imagen grande se ve (se cargó de verdad) y el QR de la foto se muestra.
+    // La imagen grande se ve (se cargó de verdad) y no hay QR de la foto.
     await expect
       .poll(() =>
         page
@@ -415,15 +415,7 @@ test('detalle: pasar a la siguiente con →, autor, descarga y volver a la grill
           .evaluate((node) => (node as HTMLImageElement).naturalWidth),
       )
       .toBeGreaterThan(0);
-    await page.getByRole('button', { name: 'QR' }).click();
-    await expect(page.getByAltText('QR de la foto')).toBeVisible();
-    await expect
-      .poll(() =>
-        page
-          .getByAltText('QR de la foto')
-          .evaluate((node) => (node as HTMLImageElement).naturalWidth),
-      )
-      .toBeGreaterThan(0);
+    await expect(page.getByRole('button', { name: 'QR' })).toHaveCount(0);
 
     // Descargar: el navegador recibe el archivo con el nombre de la foto.
     const downloadPromise = page.waitForEvent('download');

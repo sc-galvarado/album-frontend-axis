@@ -1,32 +1,30 @@
 import { describe, expect, it } from 'vitest';
 
-import { filterName, firstName, maskIdentidad } from '@/lib/identidad';
+import { filterIdentidad, filterName, firstName } from '@/lib/identidad';
 
-describe('maskIdentidad', () => {
+describe('filterIdentidad', () => {
   it.each([
     ['', ''],
-    ['0', '0'],
-    ['0801', '0801'],
-    ['08011', '0801-1'],
-    ['08011997', '0801-1997'],
-    ['080119970', '0801-1997-0'],
-    ['0801199704643', '0801-1997-04643'],
-  ])('mientras se escribe: %s → %s', (value, expected) => {
-    expect(maskIdentidad(value)).toBe(expected);
+    ['0801199704643', '0801199704643'],
+    ['0801-1997-04643', '0801-1997-04643'],
+    ['01-2507-2005-00044', '01-2507-2005-00044'],
+    ['ab-123', 'ab-123'],
+  ])('lo permitido queda como se escribió: %s', (value, expected) => {
+    expect(filterIdentidad(value)).toBe(expected);
   });
 
-  it('lo pegado con guiones queda igual', () => {
-    expect(maskIdentidad('0801-1997-04643')).toBe('0801-1997-04643');
+  it('no agrega ni mueve guiones', () => {
+    expect(filterIdentidad('08011997')).toBe('08011997');
+    expect(filterIdentidad('080-11997-04643')).toBe('080-11997-04643');
   });
 
-  it('quita lo que no es dígito (espacios, letras, guiones fuera de lugar)', () => {
-    expect(maskIdentidad(' 0801 1997 04643 ')).toBe('0801-1997-04643');
-    expect(maskIdentidad('080-11997-04643')).toBe('0801-1997-04643');
-    expect(maskIdentidad('08a01')).toBe('0801');
+  it('quita lo que no es letra, dígito o guion (espacios, símbolos, tildes)', () => {
+    expect(filterIdentidad(' 0801 1997 04643 ')).toBe('0801199704643');
+    expect(filterIdentidad('A#1_2.3ñ')).toBe('A123');
   });
 
-  it('no deja más de 13 dígitos', () => {
-    expect(maskIdentidad('08011997046431234')).toBe('0801-1997-04643');
+  it('no deja más de 30 caracteres', () => {
+    expect(filterIdentidad('1'.repeat(40))).toBe('1'.repeat(30));
   });
 });
 

@@ -29,9 +29,9 @@ describe('/ sin registro: formulario', () => {
       '/images/registro/logo-uno-icono.jpg',
     );
     const identidad = screen.getByLabelText('Número de identidad');
-    expect(identidad).toHaveAttribute('inputmode', 'numeric');
+    expect(identidad).toHaveAttribute('inputmode', 'text');
     expect(identidad).toHaveAttribute('autocomplete', 'off');
-    expect(identidad).toHaveAttribute('maxlength', '15');
+    expect(identidad).toHaveAttribute('maxlength', '30');
     const nombre = screen.getByLabelText('Nombre completo');
     expect(nombre).toHaveAttribute('autocomplete', 'name');
     // Primero la identidad y después el nombre, como en el diseño.
@@ -72,32 +72,32 @@ describe('/ sin registro: formulario', () => {
     server.events.removeAllListeners();
   });
 
-  it('la máscara pone los guiones mientras se escribe', async () => {
+  it('es texto libre: no agrega ni mueve guiones mientras se escribe', async () => {
     renderApp('/');
     const user = userEvent.setup();
     const identidad = await screen.findByLabelText('Número de identidad');
     await user.type(identidad, '0801199704643');
-    expect(identidad).toHaveValue('0801-1997-04643');
+    expect(identidad).toHaveValue('0801199704643');
+    await user.clear(identidad);
+    await user.type(identidad, '01-2507-2005-00044');
+    expect(identidad).toHaveValue('01-2507-2005-00044');
   });
 
-  it('pegar con guiones queda igual y sin guiones se formatea', async () => {
+  it('filtra lo que no es letra, dígito o guion, también en lo pegado', async () => {
     renderApp('/');
     const user = userEvent.setup();
     const identidad = await screen.findByLabelText('Número de identidad');
     await user.click(identidad);
-    await user.paste('0801-1997-04643');
-    expect(identidad).toHaveValue('0801-1997-04643');
-    await user.clear(identidad);
-    await user.paste('0801199704643');
-    expect(identidad).toHaveValue('0801-1997-04643');
+    await user.paste('ab 12_#3-4');
+    expect(identidad).toHaveValue('ab123-4');
   });
 
-  it('no deja escribir más de 13 dígitos', async () => {
+  it('no deja escribir más de 30 caracteres', async () => {
     renderApp('/');
     const user = userEvent.setup();
     const identidad = await screen.findByLabelText('Número de identidad');
-    await user.type(identidad, '080119970464399');
-    expect(identidad).toHaveValue('0801-1997-04643');
+    await user.type(identidad, '1'.repeat(35));
+    expect(identidad).toHaveValue('1'.repeat(30));
   });
 
   it('valida los campos sin llamar a la API', async () => {
@@ -106,9 +106,9 @@ describe('/ sin registro: formulario', () => {
       if (request.url.endsWith('/api/participantes/registro')) calls += 1;
     });
     renderApp('/');
-    await fillAndSubmit('', '0801-1997');
+    await fillAndSubmit('', '');
     expect(await screen.findByText('Escribí tu nombre.')).toBeInTheDocument();
-    expect(screen.getByText('Escribí una identidad válida (0000-0000-00000).')).toBeInTheDocument();
+    expect(screen.getByText('Escribí una identidad válida.')).toBeInTheDocument();
     expect(screen.getByLabelText('Número de identidad')).toHaveAttribute('aria-invalid', 'true');
     expect(calls).toBe(0);
     server.events.removeAllListeners();
@@ -183,7 +183,7 @@ describe('/ sin registro: formulario', () => {
 
     const { token, participante } = useParticipantStore.getState();
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(participante).toMatchObject({ name: 'Ana Torres', identidad: '0802-1999-00001' });
+    expect(participante).toMatchObject({ name: 'Ana Torres', identidad: '0802199900001' });
     // Persistido en localStorage (sobrevive a recargas), nunca en la URL.
     expect(localStorage.getItem(PARTICIPANT_STORAGE_KEY)).toContain(token);
     expect(router.state.location.href).not.toContain(token);

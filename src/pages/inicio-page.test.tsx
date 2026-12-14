@@ -164,7 +164,7 @@ describe('/ con registro: listado de álbumes', () => {
     await user.click(screen.getByRole('button', { name: 'Registrarse' }));
     expect(await screen.findByText('Hola, Ana')).toBeInTheDocument();
     await waitFor(() =>
-      expect(useParticipantStore.getState().participante?.identidad).toBe('0802-1999-00001'),
+      expect(useParticipantStore.getState().participante?.identidad).toBe('0802199900001'),
     );
   });
 });

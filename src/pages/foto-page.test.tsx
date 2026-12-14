@@ -42,20 +42,12 @@ describe('/f/$photoId', () => {
     expect(newest).toBeTruthy();
   });
 
-  it('el QR se muestra al tocar QR, con su leyenda', async () => {
+  it('no hay botón QR ni QR de la foto', async () => {
     const [id] = seedAlbum(TODAY_EVENT_SLUG, 1);
     await openPhoto(id ?? '');
+    expect(screen.getByRole('link', { name: 'Descargar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'QR' })).not.toBeInTheDocument();
     expect(screen.queryByAltText('QR de la foto')).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'QR' }));
-    expect(screen.getByAltText('QR de la foto')).toHaveAttribute(
-      'src',
-      `/api/fotos/${id}/qr?formato=svg`,
-    );
-    expect(
-      screen.getByText(
-        'Cada foto tiene su propio QR. Escanéalo para abrirla y descargarla en otro teléfono.',
-      ),
-    ).toBeInTheDocument();
   });
 
   it('las flechas y las teclas pasan a la anterior y a la siguiente, cambiando la URL con replace', async () => {

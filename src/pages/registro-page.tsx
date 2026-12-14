@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/form';
 import { getApiErrorInfo } from '@/features/axios/helpers/api-error.helper';
 import { applyValidationErrors } from '@/features/axios/helpers/apply-validation-errors.helper';
-import { filterName, IDENTIDAD_MASKED_LENGTH, maskIdentidad } from '@/lib/identidad';
+import { filterIdentidad, filterName, IDENTIDAD_MAX_LENGTH } from '@/lib/identidad';
 import { resolveParticipantRedirect } from '@/lib/participant-redirect';
 import { cn } from '@/lib/utils';
 import { useRegisterMutation } from '@/mutation/participants/register.mutation';
@@ -56,7 +56,7 @@ function FloatingLabel({ icon: Icon, children }: { icon: LucideIcon; children: R
 }
 
 /**
- * `/` sin registro en el teléfono: identidad (con máscara `0000-0000-00000`) y nombre completo en
+ * `/` sin registro en el teléfono: identidad (texto libre) y nombre completo en
  * una tarjeta de vidrio sobre la foto de la estación (el fondo lo pone `SkyLayout`, en la ruta).
  */
 export function RegistroPage() {
@@ -128,10 +128,10 @@ export function RegistroPage() {
                   <input
                     {...field}
                     type="text"
-                    onChange={(event) => field.onChange(maskIdentidad(event.target.value))}
-                    inputMode="numeric"
+                    onChange={(event) => field.onChange(filterIdentidad(event.target.value))}
+                    inputMode="text"
                     autoComplete="off"
-                    maxLength={IDENTIDAD_MASKED_LENGTH}
+                    maxLength={IDENTIDAD_MAX_LENGTH}
                     placeholder=" "
                     className={cn(inputClassName, 'tracking-wider')}
                   />

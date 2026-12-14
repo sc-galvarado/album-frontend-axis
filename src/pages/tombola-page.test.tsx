@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ballGap, ballOutAt, drumEndsAt } from '@/features/raffles/draw-timing';
+import { ballOutAt, drumEndsAt } from '@/features/raffles/draw-timing';
 import { setMockSession } from '@/mocks/handlers/auth.handlers';
 import { MOCK_EVENT_ID } from '@/mocks/handlers/event-participants.handlers';
 import {
@@ -13,6 +13,7 @@ import {
   setMockDrawLost,
   setMockElegibles,
 } from '@/mocks/handlers/raffles.handlers';
+import { blockState, currentBlockIs, goToBlock } from '@/test/draw-blocks';
 import { renderApp } from '@/test/render-app';
 
 const SPACE = { key: ' ', code: 'Space' } as const;
@@ -48,14 +49,7 @@ function setup(options: { estado?: 'borrador' | 'abierto' | 'cerrado'; first?: n
   return { sorteo, termo, tv, b1, b2 };
 }
 
-/** La fórmula con la que el mock reparte boletos (el primero que sale es el 047). */
-const expectedBoletos = (count: number, from = 0) =>
-  Array.from({ length: count }, (_, index) =>
-    String((((from + index) * 37 + 46) % 400) + 1).padStart(3, '0'),
-  );
-
 const winnerRows = () => screen.queryAllByTestId('winner-row');
-const blockButton = (n: number) => screen.getByRole('button', { name: new RegExp(`Bloque ${n}`) });
 
 async function drawUntilReveal(limit = 15000) {
   press(SPACE);
@@ -83,10 +77,13 @@ describe('/tombola/$sorteoId', () => {
     expect(screen.getByTestId('stat-elegibles')).toHaveTextContent('87');
     expect(screen.getByTestId('stat-por-sortear')).toHaveTextContent('5');
     expect(screen.getByTestId('stat-ganadores')).toHaveTextContent('0');
-    expect(blockButton(1)).toHaveAttribute('aria-current', 'true');
-    expect(blockButton(1)).toHaveTextContent('Siguiente');
-    expect(blockButton(2)).toHaveTextContent('Pendiente');
-    expect(blockButton(1)).toHaveTextContent('3 premios · Termo UNO ×3');
+    // Sin ganadores revelados no hay lista de ganadores ni columna de bloques.
+    expect(screen.queryByTestId('winners')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('draw-block')).not.toBeInTheDocument();
+    expect(currentBlockIs(1)).toBe(true);
+    expect(blockState(1)).toContain('Siguiente');
+    expect(blockState(2)).toContain('Pendiente');
+    expect(screen.getByText(/3 premios para 3 personas · Termo UNO ×3/)).toBeInTheDocument();
     expect(screen.getByTestId('current-block')).toHaveTextContent('Bloque 1');
     expect(screen.getByRole('button', { name: 'Sortear bloque' })).toBeEnabled();
   });
@@ -103,7 +100,7 @@ describe('/tombola/$sorteoId', () => {
       expect(screen.getByRole('button', { name: /Sorteando|Sortear bloque/ })).toBeDisabled();
     });
 
-    it('la tómbola muestra las bolas en orden, sin nombres, y con 10 premios dura menos de 15 s', async () => {
+    it('durante el bombo la lista queda vacía y solo crece al revelar, con 10 premios en menos de 15 s', async () => {
       const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo grande', estado: 'abierto' });
       const vale = seedPrize(sorteo.id, 'Vale', 10);
       seedBlock(sorteo.id, { lugares: [[vale.id, 10]] });
@@ -112,30 +109,30 @@ describe('/tombola/$sorteoId', () => {
       press(SPACE);
       await advance(500); // la respuesta ya llegó: el bombo gira
       expect(winnerRows()).toHaveLength(0);
+      expect(screen.queryByTestId('winners')).not.toBeInTheDocument();
+      expect(screen.getByTestId('draw-body')).toHaveAttribute('data-winners', 'false');
 
-      const boletos = expectedBoletos(10);
-      // La primera bola sale cuando termina el giro.
-      await advance(ballOutAt(0, 10, false) - 400);
-      await waitFor(() => expect(winnerRows()).toHaveLength(1));
-      let seen = 1;
-      while (seen < 10) {
-        await advance(ballGap(10));
-        seen += 1;
-        expect(winnerRows()).toHaveLength(seen);
-      }
-      const rows = winnerRows();
-      expect(rows.map((row) => row.textContent?.slice(0, 3))).toEqual(boletos);
-      for (const row of rows) {
-        expect(within(row).getByTestId('winner-name')).toHaveTextContent('¿ ? ?');
-        expect(row).toHaveTextContent('Vale');
-      }
+      // Salen todas las bolas y la lista sigue vacía, sin números ni nombres.
+      await advance(ballOutAt(9, 10, false) - 600);
+      expect(winnerRows()).toHaveLength(0);
       expect(screen.queryByText('Ana Torres')).not.toBeInTheDocument();
       expect(screen.queryByTestId('reveal')).not.toBeInTheDocument();
 
       // Y se abre la revelación antes de los 15 s desde la tecla.
       expect(drumEndsAt(10, false)).toBeLessThan(15_000);
-      await advance(drumEndsAt(10, false) - ballOutAt(9, 10, false) + 100);
+      await advance(drumEndsAt(10, false) - ballOutAt(9, 10, false) + 700);
       expect(await screen.findByTestId('reveal')).toBeInTheDocument();
+
+      // Cada Espacio suma una fila (nombre y premio, sin boleto); ← la saca.
+      expect(screen.getByTestId('draw-body')).toHaveAttribute('data-winners', 'true');
+      expect(winnerRows()).toHaveLength(1);
+      expect(winnerRows()[0]).toHaveTextContent('Ana Torres');
+      expect(winnerRows()[0]).toHaveTextContent('Vale');
+      expect(winnerRows()[0]).not.toHaveTextContent(/\d/);
+      press(SPACE);
+      expect(winnerRows()).toHaveLength(2);
+      press({ key: 'ArrowLeft' });
+      expect(winnerRows()).toHaveLength(1);
     });
 
     it('un bloque grande no se hace eterno: el total baja de 15 s con hasta 100 premios', () => {
@@ -172,7 +169,7 @@ describe('/tombola/$sorteoId', () => {
       press({ key: 'ArrowDown' });
       press({ key: 'ArrowRight' });
       press({ key: 'f' });
-      expect(blockButton(1)).toHaveAttribute('aria-current', 'true');
+      expect(currentBlockIs(1)).toBe(true);
       expect(drawRequests).toHaveLength(1);
     });
   });
@@ -210,8 +207,8 @@ describe('/tombola/$sorteoId', () => {
       expect(winnerRows().map((row) => within(row).getByTestId('winner-name').textContent)).toEqual(
         ['Ana Torres', 'Luis Hernández', 'María López'],
       );
-      expect(blockButton(2)).toHaveAttribute('aria-current', 'true');
-      expect(blockButton(1)).toHaveTextContent('Sorteado');
+      expect(currentBlockIs(2)).toBe(true);
+      expect(blockState(1)).toContain('Sorteado');
       expect(screen.getByTestId('stat-ganadores')).toHaveTextContent('3');
       expect(screen.getByTestId('stat-elegibles')).toHaveTextContent('84');
       expect(screen.getByTestId('stat-por-sortear')).toHaveTextContent('2');
@@ -231,12 +228,12 @@ describe('/tombola/$sorteoId', () => {
       const { sorteo } = setup();
       await openDraw(sorteo.id);
       press({ key: 'ArrowDown' });
-      expect(blockButton(2)).toHaveAttribute('aria-current', 'true');
+      expect(currentBlockIs(2)).toBe(true);
       expect(screen.getByTestId('current-block')).toHaveTextContent('Bloque 2');
       press({ key: 'ArrowUp' });
-      expect(blockButton(1)).toHaveAttribute('aria-current', 'true');
-      fireEvent.click(blockButton(2));
-      expect(blockButton(2)).toHaveAttribute('aria-current', 'true');
+      expect(currentBlockIs(1)).toBe(true);
+      goToBlock(2);
+      expect(currentBlockIs(2)).toBe(true);
     });
 
     it('un bloque sorteado muestra sus ganadores con nombre y el botón dice "Sorteado"', async () => {
@@ -252,8 +249,8 @@ describe('/tombola/$sorteoId', () => {
       });
       seedBlock(sorteo.id);
       await openDraw(sorteo.id);
-      fireEvent.click(blockButton(1));
-      expect(blockButton(1)).toHaveTextContent('Sorteado');
+      goToBlock(1);
+      expect(blockState(1)).toContain('Sorteado');
       expect(winnerRows()).toHaveLength(3);
       expect(winnerRows()[0]).toHaveTextContent('Ana Torres');
       expect(screen.getByTestId('stat-ganadores')).toHaveTextContent('3');

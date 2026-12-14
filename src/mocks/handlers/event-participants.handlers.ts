@@ -301,8 +301,12 @@ function takeTicket(eventoId: string): number {
   return next;
 }
 
+/** La unicidad compara sin guiones ni espacios (`0801199704643` = `0801-1997-04643`). */
+export const identityKey = (identidad: string): string => identidad.replace(/[-\s]/g, '');
+
 function personFor(identidad: string): Persona | undefined {
-  return entries.find((item) => item.persona.identidad === identidad)?.persona;
+  return entries.find((item) => identityKey(item.persona.identidad) === identityKey(identidad))
+    ?.persona;
 }
 
 function duplicate(owner: Entry) {
@@ -376,7 +380,9 @@ export const createParticipantHandler = http.post(BASE, async ({ request, params
   const parsed = participanteBodySchema.safeParse(body);
   if (!parsed.success) return validationFail(parsed.error.issues);
 
-  const owner = inEvent(eventoId).find((item) => item.persona.identidad === parsed.data.identidad);
+  const owner = inEvent(eventoId).find(
+    (item) => identityKey(item.persona.identidad) === identityKey(parsed.data.identidad),
+  );
   if (owner) return duplicate(owner);
 
   const existing = personFor(parsed.data.identidad);
@@ -414,7 +420,9 @@ export const updateParticipantHandler = http.patch(
 
     const clash = entries.find(
       (item) =>
-        item.persona.id !== target.persona.id && item.persona.identidad === parsed.data.identidad,
+        parsed.data.identidad !== undefined &&
+        item.persona.id !== target.persona.id &&
+        identityKey(item.persona.identidad) === identityKey(parsed.data.identidad),
     );
     if (clash) {
       return fail(
@@ -548,7 +556,7 @@ function processImport(eventoId: string, body: ImportBody): MockImport {
       });
       continue;
     }
-    const firstRow = seen.get(identidad.data);
+    const firstRow = seen.get(identityKey(identidad.data));
     if (firstRow !== undefined) {
       repetidas += 1;
       warnings.push({
@@ -558,8 +566,12 @@ function processImport(eventoId: string, body: ImportBody): MockImport {
       });
       continue;
     }
-    seen.set(identidad.data, row.fila);
-    if (inEvent(eventoId).some((item) => item.persona.identidad === identidad.data)) {
+    seen.set(identityKey(identidad.data), row.fila);
+    if (
+      inEvent(eventoId).some(
+        (item) => identityKey(item.persona.identidad) === identityKey(identidad.data),
+      )
+    ) {
       yaEnLista += 1;
       continue;
     }

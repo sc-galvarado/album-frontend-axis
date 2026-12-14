@@ -56,7 +56,45 @@ describe('sheetRowsToFilas', () => {
     ]);
   });
 
-  it('una identidad numérica de 12 dígitos se completa con el 0 que Excel le sacó', () => {
+  it('encuentra el encabezado aunque haya filas vacías arriba, y fila es la de la planilla', () => {
+    const filas = sheetRowsToFilas([
+      [null, null],
+      [],
+      ['', ''],
+      [null],
+      [],
+      [null, null],
+      ['Nombre', 'pais', 'cdt_descripcion', 'puesto', 'Identidad'],
+      ['Ana Torres', 'HN', 'TI', 'Analista', '0801-1990-01234'],
+      [null, null, null, null, null],
+      ['Beto Mejía', 'HN', 'RH', 'Jefe', 'AB-12'],
+    ]);
+    expect(filas).toEqual([
+      { fila: 8, name: 'Ana Torres', identidad: '0801-1990-01234' },
+      { fila: 10, name: 'Beto Mejía', identidad: 'AB-12' },
+    ]);
+  });
+
+  it('un título en la fila 1 y los encabezados en la 3', () => {
+    const filas = sheetRowsToFilas([
+      ['Lista del evento'],
+      [],
+      ['Identidad', 'Extra', 'Nombre'],
+      ['0801-1990-01234', 'x', 'Ana Torres'],
+    ]);
+    expect(filas).toEqual([{ fila: 4, name: 'Ana Torres', identidad: '0801-1990-01234' }]);
+  });
+
+  it('si no hay encabezado en las primeras 20 filas da el error de columnas', () => {
+    const rows: string[][] = Array.from({ length: 20 }, () => ['x']);
+    rows.push(['Nombre', 'Identidad'], ['Ana', '1']);
+    expect(() => sheetRowsToFilas(rows)).toThrow(MISSING_COLUMNS_MESSAGE);
+    const ok: string[][] = Array.from({ length: 19 }, () => ['x']);
+    ok.push(['Nombre', 'Identidad'], ['Ana', '1']);
+    expect(sheetRowsToFilas(ok)).toEqual([{ fila: 21, name: 'Ana', identidad: '1' }]);
+  });
+
+  it('una identidad numérica se toma como su texto entero, sin completar ceros', () => {
     const filas = sheetRowsToFilas([
       ['Nombre', 'Identidad'],
       ['Ana', 801199001234],
@@ -64,9 +102,9 @@ describe('sheetRowsToFilas', () => {
       ['Cris', 8.01199001234e11],
     ]);
     expect(filas.map((fila) => fila.identidad)).toEqual([
-      '0801199001234',
+      '801199001234',
       '1801199001234',
-      '0801199001234',
+      '801199001234',
     ]);
   });
 
@@ -129,6 +167,11 @@ describe('CSV', () => {
     await expect(readParticipantsFile(big)).rejects.toThrow('10 MB');
   });
 
+  it('un CSV con filas vacías y un título arriba, separado con ;, encuentra el encabezado', async () => {
+    const rows = await parseCsvRows('\n\nLista\nNombre;Identidad;Puesto\nAna;0801;TI\n');
+    expect(sheetRowsToFilas(rows)).toEqual([{ fila: 5, name: 'Ana', identidad: '0801' }]);
+  });
+
   it('un CSV sin las columnas da el error del diálogo', async () => {
     await expect(readParticipantsFile(new File(['A,B\n1,2'], 'x.csv'))).rejects.toThrow(
       MISSING_COLUMNS_MESSAGE,
@@ -143,7 +186,7 @@ describe('CSV generados', () => {
     const lines = template.slice(1).trim().split('\r\n');
     expect(lines[0]).toBe('Nombre,Identidad');
     expect(lines).toHaveLength(2);
-    expect(lines[1]).toMatch(/^.+,\d{4}-\d{4}-\d{5}$/);
+    expect(lines[1]).toMatch(/^.+,\S+$/);
   });
 
   it('los avisos van con Fila, Identidad y Motivo, entre comillas si hace falta', () => {

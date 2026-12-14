@@ -171,7 +171,10 @@ export const registroHandler = http.post('/api/participantes/registro', async ({
   }
 
   const current = loadRegistry();
-  const existing = current.participantes[parsed.data.identidad];
+  const key = (value: string) => value.replace(/[-\s]/g, '');
+  const existing = Object.values(current.participantes).find(
+    (item) => key(item.identidad) === key(parsed.data.identidad),
+  );
   const participante: Participante = existing ?? {
     id: crypto.randomUUID(),
     name: parsed.data.name,

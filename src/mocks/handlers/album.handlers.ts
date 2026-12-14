@@ -33,7 +33,7 @@ import type { Foto } from '@/types/photos/photos.type';
  *   `Last-Event-ID` o `desde` reenvía lo perdido; un id futuro da `reset`).
  * - `GET /fotos/:id`: detalle con `anteriorId`/`siguienteId`/`esMia`; oculta o inexistente `404`;
  *   de un evento donde no está, `403`.
- * - `GET /fotos/:id/imagen|miniatura|qr`: imágenes SVG de mentira.
+ * - `GET /fotos/:id/imagen|miniatura`: imágenes SVG de mentira.
  * El estado es el de `photos.handlers.ts` (lo que se sube aparece acá).
  */
 
@@ -238,11 +238,6 @@ export const photoImageHandlers = [
   http.get('/api/fotos/:fotoId/miniatura', ({ params }) =>
     visibleOrGone(String(params.fotoId))
       ? svg(400, 300, 'mini')
-      : HttpResponse.json(photoNotFoundBody, { status: 404, headers }),
-  ),
-  http.get('/api/fotos/:fotoId/qr', ({ params }) =>
-    visibleOrGone(String(params.fotoId))
-      ? svg(200, 200, 'QR')
       : HttpResponse.json(photoNotFoundBody, { status: 404, headers }),
   ),
 ];

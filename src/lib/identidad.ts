@@ -1,18 +1,12 @@
-/** Dígitos de una identidad de Honduras (4-4-5). */
-export const IDENTIDAD_DIGITS = 13;
-
-/** Largo con guiones: `0000-0000-00000`. */
-export const IDENTIDAD_MASKED_LENGTH = 15;
+/** Largo máximo de una identidad (con guiones). */
+export const IDENTIDAD_MAX_LENGTH = 30;
 
 /**
- * Máscara de la identidad mientras se escribe: deja solo los dígitos (hasta 13) y pone los
- * guiones en su lugar (`0801199704643` → `0801-1997-04643`). Acepta lo pegado con o sin guiones.
+ * Filtro de la identidad mientras se escribe: deja solo letras, dígitos y guiones (hasta 30), también
+ * de lo pegado. No agrega ni mueve guiones: se guarda como se escribió (`ab 12` → `ab12`).
  */
-export function maskIdentidad(value: string): string {
-  const digits = value.replace(/\D/g, '').slice(0, IDENTIDAD_DIGITS);
-  if (digits.length <= 4) return digits;
-  if (digits.length <= 8) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
-  return `${digits.slice(0, 4)}-${digits.slice(4, 8)}-${digits.slice(8)}`;
+export function filterIdentidad(value: string): string {
+  return value.replace(/[^A-Za-z0-9-]/g, '').slice(0, IDENTIDAD_MAX_LENGTH);
 }
 
 /**

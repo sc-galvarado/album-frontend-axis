@@ -58,8 +58,8 @@ test('registro en /: formulario, error, entrar, listado y recargar', async ({ pa
   ).toBeVisible();
 
   // Identidad incompleta y una sola palabra en el nombre: el error junto a cada campo.
-  await register(page, 'Ana', '0801-1997');
-  await expect(page.getByText('Escribí una identidad válida (0000-0000-00000).')).toBeVisible();
+  await register(page, 'Ana', '---');
+  await expect(page.getByText('Escribí una identidad válida.')).toBeVisible();
   await expect(page.getByText('Escribí tu nombre y apellido.')).toBeVisible();
 
   // El nombre deja solo letras y espacios.

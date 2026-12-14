@@ -11,11 +11,11 @@ import {
   seedRaffle,
   setMockElegibles,
 } from '@/mocks/handlers/raffles.handlers';
+import { blockState, currentBlockIs, goToBlock } from '@/test/draw-blocks';
 import { renderApp } from '@/test/render-app';
 
 const SPACE = { key: ' ', code: 'Space' } as const;
 const press = (init: KeyboardEventInit) => fireEvent.keyDown(window, init);
-const blockButton = (n: number) => screen.getByRole('button', { name: new RegExp(`Bloque ${n}`) });
 
 /** Bloque 1 sorteado (2 Termos) y bloque 2 pendiente (1 TV). */
 function setup(estado: 'borrador' | 'abierto' | 'cerrado' = 'abierto') {
@@ -44,10 +44,10 @@ describe('/tombola/$sorteoId: volver a sortear', () => {
     expect(
       screen.queryByRole('button', { name: 'Volver a sortear el bloque' }),
     ).not.toBeInTheDocument();
-    fireEvent.click(blockButton(1));
+    goToBlock(1);
     expect(screen.getByRole('button', { name: 'Sorteado' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Volver a sortear el bloque' })).toBeEnabled();
-    fireEvent.click(blockButton(2));
+    goToBlock(2);
     expect(
       screen.queryByRole('button', { name: 'Volver a sortear el bloque' }),
     ).not.toBeInTheDocument();
@@ -55,7 +55,7 @@ describe('/tombola/$sorteoId: volver a sortear', () => {
 
   it('no tiene atajo de teclado', async () => {
     await openDraw(setup().id);
-    fireEvent.click(blockButton(1));
+    goToBlock(1);
     for (const key of ['r', 'R', 'Delete', 'Backspace']) press({ key });
     expect(screen.queryByTestId('annul-confirm')).not.toBeInTheDocument();
     expect(annulRequests).toHaveLength(0);
@@ -63,7 +63,7 @@ describe('/tombola/$sorteoId: volver a sortear', () => {
 
   it('pide confirmación con el texto de la spec, toma el foco y Espacio no la acepta', async () => {
     await openDraw(setup().id);
-    fireEvent.click(blockButton(1));
+    goToBlock(1);
     fireEvent.click(screen.getByRole('button', { name: 'Volver a sortear el bloque' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('¿Volver a sortear el Bloque 1?');
@@ -82,12 +82,12 @@ describe('/tombola/$sorteoId: volver a sortear', () => {
 
   it('Cancelar no anula nada', async () => {
     await openDraw(setup().id);
-    fireEvent.click(blockButton(1));
+    goToBlock(1);
     fireEvent.click(screen.getByRole('button', { name: 'Volver a sortear el bloque' }));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByText('Cancelar'));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(annulRequests).toHaveLength(0);
-    expect(blockButton(1)).toHaveTextContent('Sorteado');
+    expect(blockState(1)).toContain('Sorteado');
   });
 
   it('al confirmar, el bloque queda pendiente y elegido, con las cifras al día; Espacio lo sortea', async () => {
@@ -95,7 +95,7 @@ describe('/tombola/$sorteoId: volver a sortear', () => {
     await openDraw(sorteo.id);
     expect(screen.getByTestId('stat-ganadores')).toHaveTextContent('2');
     expect(screen.getByTestId('stat-elegibles')).toHaveTextContent('87');
-    fireEvent.click(blockButton(1));
+    goToBlock(1);
     fireEvent.click(screen.getByRole('button', { name: 'Volver a sortear el bloque' }));
     const dialog = await screen.findByRole('alertdialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Volver a sortear' }));
@@ -105,8 +105,8 @@ describe('/tombola/$sorteoId: volver a sortear', () => {
     await waitFor(() => expect(screen.getByTestId('stat-ganadores')).toHaveTextContent('0'));
     expect(screen.getByTestId('stat-elegibles')).toHaveTextContent('89');
     expect(screen.getByTestId('stat-por-sortear')).toHaveTextContent('3');
-    expect(blockButton(1)).toHaveAttribute('aria-current', 'true');
-    expect(blockButton(1)).toHaveTextContent('Siguiente');
+    expect(currentBlockIs(1)).toBe(true);
+    expect(blockState(1)).toContain('Siguiente');
     expect(
       screen.queryByRole('button', { name: 'Volver a sortear el bloque' }),
     ).not.toBeInTheDocument();
@@ -120,7 +120,7 @@ describe('/tombola/$sorteoId: volver a sortear', () => {
     'con el sorteo en %s el botón está deshabilitado y avisa',
     async (estado) => {
       await openDraw(setup(estado).id);
-      fireEvent.click(blockButton(1));
+      goToBlock(1);
       expect(screen.getByRole('button', { name: 'Volver a sortear el bloque' })).toBeDisabled();
       expect(screen.getByTestId('draw-disabled-reason')).toHaveTextContent(
         `El sorteo está en ${estado}. Abrilo desde el panel para sortear.`,

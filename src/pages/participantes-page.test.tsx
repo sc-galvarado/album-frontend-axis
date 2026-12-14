@@ -545,7 +545,7 @@ describe('/admin/participantes', () => {
       await user.click(header);
       const dialog = await screen.findByRole('dialog', { name: 'Agregar participante' });
       await fill(user, dialog, 'Carla Núñez', '0801199911111');
-      expect(within(dialog).getByLabelText('Identidad')).toHaveValue('0801-1999-11111');
+      expect(within(dialog).getByLabelText('Identidad')).toHaveValue('0801199911111');
       await user.click(within(dialog).getByRole('button', { name: 'Agregar participante' }));
 
       expect(await screen.findByText('Participante agregado')).toBeInTheDocument();

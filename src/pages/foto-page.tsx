@@ -1,6 +1,6 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, Download, Pencil, QrCode } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { EditDescriptionModal } from '@/components/evento/edit-description-modal';
@@ -31,13 +31,12 @@ function usePreloadNeighbor(id: string | null) {
   }, [id, queryClient]);
 }
 
-/** `/f/$photoId`: la foto grande, deslizable entre vecinas, con autor, descarga y QR. */
+/** `/f/$photoId`: la foto grande, deslizable entre vecinas, con autor y descarga. */
 export function FotoPage({ photoId }: { photoId: string }) {
   const { data } = useSuspenseQuery(photoDetailOptions(photoId));
   const { foto, evento, anteriorId, siguienteId, esMia } = data;
   const navigate = useNavigate();
   const gone = useAlbumLiveStore((state) => state.goneIds.includes(photoId));
-  const [showQr, setShowQr] = useState(false);
   const [editing, setEditing] = useState(false);
   useAlbumStream(evento.slug);
   usePreloadNeighbor(anteriorId);
@@ -72,7 +71,6 @@ export function FotoPage({ photoId }: { photoId: string }) {
   }
 
   const downloadHref = `${foto.urls.imagen}?descargar=1`;
-  const qrSrc = `/api/fotos/${foto.id}/qr?formato=svg`;
 
   return (
     <PhotoShell slug={evento.slug}>
@@ -132,17 +130,6 @@ export function FotoPage({ photoId }: { photoId: string }) {
               Descargar
             </a>
           </Button>
-          <Button
-            type="button"
-            size="lg"
-            variant="outline"
-            aria-expanded={showQr}
-            onClick={() => setShowQr((value) => !value)}
-            className="border-white/60 bg-transparent text-white hover:bg-white/10 hover:text-white"
-          >
-            <QrCode />
-            QR
-          </Button>
           {esMia && (
             <Button
               type="button"
@@ -156,21 +143,6 @@ export function FotoPage({ photoId }: { photoId: string }) {
             </Button>
           )}
         </div>
-
-        {showQr && (
-          <div className="flex items-center gap-4 rounded-xl bg-white/5 p-3">
-            <img
-              src={qrSrc}
-              alt="QR de la foto"
-              width={112}
-              height={112}
-              className="size-28 shrink-0 rounded-lg bg-white p-1"
-            />
-            <small className="text-sm leading-relaxed text-white/80">
-              Cada foto tiene su propio QR. Escanéalo para abrirla y descargarla en otro teléfono.
-            </small>
-          </div>
-        )}
       </div>
 
       {editing && (

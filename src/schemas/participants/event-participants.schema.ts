@@ -24,7 +24,7 @@ export const participanteEventoSchema = z.object({
   persona: z.object({
     id: z.uuid(),
     name: z.string(),
-    identidad: z.string().regex(/^\d{4}-\d{4}-\d{5}$/),
+    identidad: z.string(),
   }),
   asistencia: z.enum(ATTENDANCE_STATES),
   presenteEn: z.iso.datetime().nullable(),

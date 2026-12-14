@@ -15,6 +15,7 @@ import {
   setMockDrawLost,
   setMockElegibles,
 } from '@/mocks/handlers/raffles.handlers';
+import { blockState } from '@/test/draw-blocks';
 import { renderApp } from '@/test/render-app';
 
 const SPACE = { key: ' ', code: 'Space' } as const;
@@ -185,9 +186,7 @@ describe('/tombola/$sorteoId con un bloque 1 a 1', () => {
       expect(reelDigits()).toEqual(BOLETOS[index]?.split(''));
     }
     expect(screen.getByTestId('one-by-one-winner')).toHaveTextContent('María López');
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Bloque 1/ })).toHaveTextContent('Sorteado'),
-    );
+    await waitFor(() => expect(blockState(1)).toContain('Sorteado'));
     expect(screen.getByTestId('draw-button')).toBeDisabled();
     expect(screen.getByTestId('draw-button')).toHaveTextContent('Sorteado');
     expect(screen.getByTestId('annul-button')).toBeInTheDocument();
@@ -196,7 +195,7 @@ describe('/tombola/$sorteoId con un bloque 1 a 1', () => {
   it('el siguiente Espacio muestra "Premio 2 de 3" antes de girar', async () => {
     const { sorteo } = setup({ progress: 1 });
     await openDraw(sorteo.id);
-    expect(screen.getByRole('button', { name: /Bloque 1/ })).toHaveTextContent('En curso · 1 de 3');
+    expect(blockState(1)).toContain('En curso · 1 de 3');
     expect(screen.getByTestId('one-by-one-label')).toHaveTextContent('Premio 2 de 3');
     expect(winnerRows()).toHaveLength(1);
   });

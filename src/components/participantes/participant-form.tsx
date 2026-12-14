@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { applyValidationErrors } from '@/features/axios/helpers/apply-validation-errors.helper';
-import { IDENTIDAD_MASKED_LENGTH, maskIdentidad } from '@/lib/identidad';
+import { filterIdentidad, IDENTIDAD_MAX_LENGTH } from '@/lib/identidad';
 import { applyIdentityConflict } from '@/lib/participant-errors';
 import { participantFormSchema } from '@/schemas/participants/event-participants.schema';
 import type {
@@ -33,7 +33,7 @@ interface ParticipantFormProps {
 }
 
 /**
- * Nombre e identidad (con la máscara `0000-0000-00000` del registro) de un participante. Lo usan el
+ * Nombre e identidad (texto libre, como en el registro) de un participante. Lo usan el
  * modal de alta y el de edición.
  */
 export function ParticipantForm({
@@ -98,12 +98,12 @@ export function ParticipantForm({
                 <Input
                   {...field}
                   type="text"
-                  inputMode="numeric"
+                  inputMode="text"
                   autoComplete="off"
-                  maxLength={IDENTIDAD_MASKED_LENGTH}
-                  placeholder="0000-0000-00000"
+                  maxLength={IDENTIDAD_MAX_LENGTH}
+                  placeholder="Número de identidad"
                   className="h-11 tracking-wider"
-                  onChange={(event) => field.onChange(maskIdentidad(event.target.value))}
+                  onChange={(event) => field.onChange(filterIdentidad(event.target.value))}
                 />
               </FormControl>
               <FormMessage />

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { LogoUnoBadge } from '@/components/brand/logo-uno';
 import { AnnulConfirm } from '@/components/tombola/annul-confirm';
-import { BlocksPanel, WinnersPanel } from '@/components/tombola/draw-panels';
+import { WinnersPanel } from '@/components/tombola/draw-panels';
 import { Confetti, type ConfettiBurst } from '@/components/tombola/confetti';
 import { OneByOneStage } from '@/components/tombola/one-by-one-stage';
 import { Kbd, RevealOverlay } from '@/components/tombola/reveal-overlay';
@@ -430,26 +430,21 @@ export function DrawScreen({
 
   // Qué se ve en la lista de ganadores.
   let winners: Ganador[] = [];
-  let revealedUpTo = -1;
   let winnersTitle = 'Ganadores';
   if (phase.kind === 'tombola') {
-    winners = phase.winners.slice(0, out);
+    winners = [];
     winnersTitle = `Ganadores · Bloque ${phase.numero}`;
   } else if (phase.kind === 'reveal') {
-    winners = phase.winners;
-    revealedUpTo = phase.index;
+    winners = phase.winners.slice(0, phase.index + 1);
     winnersTitle = `Ganadores · Bloque ${phase.numero}`;
   } else if (phase.kind === 'reels') {
     winners = selected?.ganadores ?? [];
-    revealedUpTo = winners.length;
     winnersTitle = `Ganadores · Bloque ${phase.numero}`;
   } else if ((drawn || partial) && selected) {
     winners = selected.ganadores;
-    revealedUpTo = winners.length;
     winnersTitle = `Ganadores · Bloque ${selected.numero}`;
   } else if (lastDrawn) {
     winners = lastDrawn.winners;
-    revealedUpTo = winners.length;
     winnersTitle = `Ganadores · Bloque ${lastDrawn.numero}`;
   }
   const winnersHint =
@@ -458,6 +453,17 @@ export function DrawScreen({
       : phase.kind === 'reels'
         ? 'Girando el rodillo…'
         : 'Salen de la lista y no vuelven a participar';
+
+  const showWinners = winners.length > 0;
+  const blockMark = !selected
+    ? ''
+    : selected.estado === 'sorteado'
+      ? 'Sorteado'
+      : isInProgress(selected)
+        ? `En curso · ${selected.ganadores.length} de ${prizeCount}`
+        : selected.siguiente
+          ? 'Siguiente'
+          : 'Pendiente';
 
   const exits =
     phase.kind === 'tombola'
@@ -554,18 +560,22 @@ export function DrawScreen({
             </div>
           </header>
 
-          <div className="relative z-1 grid h-[calc(1080px-126px)] grid-cols-[360px_1fr_440px] gap-8 px-10 py-8 group-data-[fluid=true]/stage:flex group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:flex-col group-data-[fluid=true]/stage:gap-3.5 group-data-[fluid=true]/stage:p-3.5">
-            <BlocksPanel
-              blocks={data.bloques}
-              selectedId={selected?.id ?? null}
-              locked={!idle}
-              onSelect={select}
-            />
-
+          <div
+            data-testid="draw-body"
+            data-winners={showWinners ? 'true' : 'false'}
+            className={cn(
+              'relative z-1 grid h-[calc(1080px-126px)] px-10 py-8 transition-[grid-template-columns] duration-700 ease-out motion-reduce:transition-none group-data-[fluid=true]/stage:flex',
+              showWinners ? 'grid-cols-[1fr_472px]' : 'grid-cols-[1fr_0px]',
+              'group-data-[fluid=true]/stage:flex group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:flex-col group-data-[fluid=true]/stage:gap-3.5 group-data-[fluid=true]/stage:p-3.5',
+            )}
+          >
             <main className="flex min-h-0 flex-col items-center group-data-[fluid=true]/stage:order-first">
               <div className="h-[150px] text-center group-data-[fluid=true]/stage:mb-1.5 group-data-[fluid=true]/stage:h-auto">
-                <div className="text-base font-bold tracking-[0.3em] text-primary uppercase group-data-[fluid=true]/stage:text-[11px]">
-                  Se sortea
+                <div
+                  data-testid="current-block-state"
+                  className="text-base font-bold tracking-[0.3em] text-primary uppercase group-data-[fluid=true]/stage:text-[11px]"
+                >
+                  Se sortea{blockMark ? ` · ${blockMark}` : ''}
                 </div>
                 <div
                   data-testid="current-block"
@@ -656,6 +666,11 @@ export function DrawScreen({
                   <span className="text-gris-uno group-data-[fluid=true]/stage:hidden">
                     <Kbd>Espacio</Kbd>
                   </span>
+                  {data.bloques.length > 1 && (
+                    <span className="text-lg text-gris-uno group-data-[fluid=true]/stage:hidden">
+                      <Kbd>↑</Kbd> <Kbd>↓</Kbd> cambian de bloque
+                    </span>
+                  )}
                 </div>
                 {(drawn || partial) && (
                   <button
@@ -674,19 +689,22 @@ export function DrawScreen({
               </div>
             </main>
 
-            <WinnersPanel
-              title={winnersTitle}
-              hint={winnersHint}
-              winners={winners}
-              revealedUpTo={revealedUpTo}
-              empty={
-                phase.kind === 'tombola'
-                  ? 'Las bolas están por salir…'
-                  : oneByOne
-                    ? 'Presioná Espacio: se sortea un premio por tirada.'
-                    : 'Elegí un bloque y presioná Espacio: se sortean todos sus premios de una vez.'
-              }
-            />
+            {/* La lista solo existe con ganadores revelados; su columna se abre con una transición. */}
+            <div
+              data-testid="winners-slot"
+              className="min-h-0 overflow-hidden group-data-[fluid=true]/stage:overflow-visible"
+            >
+              {showWinners && (
+                <div
+                  className={cn(
+                    'flex h-full w-[472px] min-h-0 flex-col pl-8 group-data-[fluid=true]/stage:w-full group-data-[fluid=true]/stage:pl-0 [&>aside]:flex-1',
+                    !reduced && 'animate-in duration-700 fade-in slide-in-from-right-8',
+                  )}
+                >
+                  <WinnersPanel title={winnersTitle} hint={winnersHint} winners={winners} />
+                </div>
+              )}
+            </div>
           </div>
 
           {phase.kind === 'reveal' && (

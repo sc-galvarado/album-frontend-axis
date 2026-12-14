@@ -1,4 +1,3 @@
-import { IDENTIDAD_DIGITS } from '@/lib/identidad';
 import {
   MAX_IMPORT_FILE_BYTES,
   MAX_IMPORT_ROWS,
@@ -45,13 +44,12 @@ function isEmptyCell(value: SheetCell): boolean {
 }
 
 /**
- * Número de Excel → texto sin decimales ni notación científica. Excel le saca el 0 de adelante a
- * `0801…`: si quedó con 12 dígitos, se lo completa.
+ * Número de Excel → su texto entero, sin decimales ni notación científica. Los ceros de adelante
+ * solo se conservan si la celda venía como texto.
  */
 function numberToIdentidad(value: number): string {
   if (!Number.isFinite(value)) return String(value);
-  const digits = BigInt(Math.trunc(value)).toString();
-  return digits.length === IDENTIDAD_DIGITS - 1 ? `0${digits}` : digits;
+  return BigInt(Math.trunc(value)).toString();
 }
 
 function cellToText(value: SheetCell): string {
@@ -60,19 +58,38 @@ function cellToText(value: SheetCell): string {
   return String(value).trim();
 }
 
+/** Cuántas filas de arriba se miran buscando el encabezado. */
+export const HEADER_SEARCH_ROWS = 20;
+
 /**
- * Filas de la planilla (la primera es el encabezado) → filas para el backend. `fila` es el número
- * de fila de la planilla (encabezado = 1). Las filas totalmente vacías se ignoran.
+ * El encabezado es la primera fila, entre las primeras 20, que tiene las columnas Nombre e Identidad
+ * (no importa lo que haya arriba: filas vacías o títulos).
+ */
+function findHeader(
+  rows: readonly (readonly SheetCell[])[],
+): { headerIndex: number; nameColumn: number; identidadColumn: number } | null {
+  const limit = Math.min(rows.length, HEADER_SEARCH_ROWS);
+  for (let headerIndex = 0; headerIndex < limit; headerIndex += 1) {
+    const header = rows[headerIndex] ?? [];
+    const nameColumn = header.findIndex((cell) => normalizeHeader(cell) === 'nombre');
+    const identidadColumn = header.findIndex((cell) => normalizeHeader(cell) === 'identidad');
+    if (nameColumn >= 0 && identidadColumn >= 0)
+      return { headerIndex, nameColumn, identidadColumn };
+  }
+  return null;
+}
+
+/**
+ * Filas de la planilla (el encabezado puede no ser la primera) → filas para el backend. `fila` es el número
+ * de fila de la planilla (la primera = 1). Las filas totalmente vacías se ignoran.
  */
 export function sheetRowsToFilas(rows: readonly (readonly SheetCell[])[]): ImportFila[] {
-  const header = rows[0];
-  const nameColumn = header?.findIndex((cell) => normalizeHeader(cell) === 'nombre') ?? -1;
-  const identidadColumn = header?.findIndex((cell) => normalizeHeader(cell) === 'identidad') ?? -1;
-  if (nameColumn < 0 || identidadColumn < 0)
-    throw new ParticipantsFileError(MISSING_COLUMNS_MESSAGE);
+  const found = findHeader(rows);
+  if (!found) throw new ParticipantsFileError(MISSING_COLUMNS_MESSAGE);
+  const { headerIndex, nameColumn, identidadColumn } = found;
 
   const filas: ImportFila[] = [];
-  for (let index = 1; index < rows.length; index += 1) {
+  for (let index = headerIndex + 1; index < rows.length; index += 1) {
     const row = rows[index] ?? [];
     if (row.every(isEmptyCell)) continue;
 
@@ -109,7 +126,13 @@ function decodeCsv(buffer: ArrayBuffer): string {
  * entre `,`, `;` y tab. Excel en español exporta con `;`.
  */
 export function detectDelimiter(text: string): string {
-  const firstLine = text.split(/\r?\n/).find((line) => line.trim() !== '') ?? '';
+  const lines = text
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== '')
+    .slice(0, HEADER_SEARCH_ROWS);
+  // La línea de encabezados (puede haber títulos arriba); si no se ve, la primera con texto.
+  const firstLine =
+    lines.find((line) => /nombre/i.test(line) && /identidad/i.test(line)) ?? lines[0] ?? '';
   const candidates = [',', ';', '\t'];
   let best = ',';
   let bestCount = 0;
