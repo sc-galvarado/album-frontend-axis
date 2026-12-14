@@ -30,7 +30,7 @@ export const photoKeys = {
     ] as const,
 };
 
-/** Configuración del álbum (máximo de fotos por vez, formatos). Casi nunca cambia. Sin toast: la pantalla usa valores por defecto si falla. */
+/** Configuración del álbum (peso máximo y formatos). Casi nunca cambia. Sin toast: la pantalla usa valores por defecto si falla. */
 export function albumConfigOptions() {
   return queryOptions({
     queryKey: photoKeys.config(),

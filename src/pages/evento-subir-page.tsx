@@ -1,4 +1,4 @@
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Camera, Images } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
@@ -8,11 +8,7 @@ import { Button } from '@/components/ui/button';
 import { uploadRunner } from '@/features/uploads/upload-runner';
 import { cn } from '@/lib/utils';
 import { myEventOptions } from '@/queries/participants/participants.queries';
-import { albumConfigOptions } from '@/queries/photos/photos.queries';
 import { isPending, selectItemsOf, useUploadQueueStore } from '@/store/upload-queue.store';
-
-/** Máximo por vez mientras llega (o si falla) `GET /api/album/config`. */
-export const DEFAULT_MAX_PHOTOS = 4;
 
 const PICKER_CLASS =
   'flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand bg-background px-4 py-3 text-base font-bold text-brand transition-colors focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-accent';
@@ -24,8 +20,6 @@ const PICKER_CLASS =
  */
 export function EventoSubirPage({ slug }: { slug: string }) {
   const { data: evento } = useSuspenseQuery(myEventOptions(slug));
-  const config = useQuery(albumConfigOptions());
-  const max = config.data?.maxFotosPorSubida ?? DEFAULT_MAX_PHOTOS;
 
   const allItems = useUploadQueueStore((state) => state.items);
   const items = useMemo(() => selectItemsOf(allItems, slug), [allItems, slug]);
@@ -38,7 +32,7 @@ export function EventoSubirPage({ slug }: { slug: string }) {
   const [dragging, setDragging] = useState(false);
 
   const addFiles = (files: File[]) => {
-    if (files.length > 0) uploadRunner.addFiles(slug, files, max);
+    if (files.length > 0) uploadRunner.addFiles(slug, files);
   };
 
   const onPick = (event: ChangeEvent<HTMLInputElement>) => {
@@ -107,20 +101,10 @@ export function EventoSubirPage({ slug }: { slug: string }) {
 
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <p className="text-sm font-bold">
-            {items.length} de {max} fotos
+          <p data-testid="upload-count" className="text-sm font-bold">
+            {items.length === 1 ? '1 foto' : `${items.length} fotos`}
+            {pending > 0 && ` · ${pending} por subir`}
           </p>
-          <span aria-hidden className="flex gap-1.5">
-            {Array.from({ length: max }, (_, index) => (
-              <i
-                key={index}
-                className={cn(
-                  'size-2.5 rounded-full',
-                  index < items.length ? 'bg-brand' : 'bg-muted',
-                )}
-              />
-            ))}
-          </span>
         </div>
         {canClear && (
           <Button

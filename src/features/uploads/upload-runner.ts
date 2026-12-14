@@ -69,6 +69,9 @@ interface Payload {
   blob: Blob | null;
 }
 
+/** Estados de una foto ya achicada que está por subirse, subiéndose o esperando para reintentar. */
+const ACTIVE: ReadonlyArray<UploadItem['status']> = ['en-cola', 'subiendo', 'reintentando'];
+
 type Outcome =
   | { kind: 'retry'; delayMs: number }
   | { kind: 'fail'; message: string; needsNewUploadId: boolean }
@@ -163,19 +166,13 @@ export function createUploadRunner(
    * máximo por vez (`max`, que incluye las que ya están en la pantalla), agrega las primeras.
    * Devuelve las que quedaron en la cola.
    */
-  function addFiles(slug: string, files: File[], max: number): UploadItem[] {
+  function addFiles(slug: string, files: File[]): UploadItem[] {
     start();
     const images = files.filter((file) => file.type.startsWith('image/'));
     if (images.length < files.length) deps.notify.rejected(NOT_AN_IMAGE_MESSAGE);
 
-    const inBatch = state().items.filter((item) => item.slug === slug).length;
-    const room = Math.max(0, max - inBatch);
-    const accepted = images.slice(0, room);
-    if (images.length > room) {
-      deps.notify.rejected(`Podés subir hasta ${max} fotos por vez.`);
-    }
-
-    const created = accepted.map<UploadItem>((file) => {
+    // Sin tope de cantidad (ni por subida ni por persona): todas las imágenes entran a la cola.
+    const created = images.map<UploadItem>((file) => {
       const localId = deps.newUploadId();
       payloads.set(localId, { file, blob: null });
       return {
@@ -265,6 +262,9 @@ export function createUploadRunner(
     preparing = true;
     try {
       for (;;) {
+        // Solo se achica la foto que sigue cuando la anterior ya se subió: con muchas fotos, un
+        // teléfono viejo no puede tener decenas de imágenes achicadas (ni sus vistas previas) a la vez.
+        if (state().items.some((candidate) => ACTIVE.includes(candidate.status))) break;
         const item = state().items.find((candidate) => candidate.status === 'preparando');
         if (!item) break;
         const payload = payloads.get(item.localId);
@@ -343,6 +343,8 @@ export function createUploadRunner(
     } finally {
       uploading = false;
     }
+    // La cola de subida quedó libre: se achica la que sigue.
+    void prepareLoop();
   }
 
   async function uploadItem(localId: string): Promise<void> {

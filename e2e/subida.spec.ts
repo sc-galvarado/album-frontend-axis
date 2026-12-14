@@ -82,7 +82,7 @@ test('subir dos fotos, una con descripción: Compartida, toast y miniatura JPEG'
   try {
     await addParticipantByApi(evento.id, name, identidad);
     await openUploadScreen(page, evento, name, identidad);
-    await expect(page.getByText('0 de 4 fotos')).toBeVisible();
+    await expect(page.getByTestId('upload-count')).toHaveText(/^0 fotos/);
 
     const firstUpload = page.waitForResponse(
       (response) =>
@@ -92,7 +92,7 @@ test('subir dos fotos, una con descripción: Compartida, toast y miniatura JPEG'
     await page
       .getByLabel('Elegir de la galería')
       .setInputFiles([png('rojo.png', [200, 40, 40]), png('azul.png', [30, 60, 200])]);
-    await expect(page.getByText('2 de 4 fotos')).toBeVisible();
+    await expect(page.getByTestId('upload-count')).toHaveText(/^2 fotos/);
     await page.getByLabel(/Descripción \(opcional\) de rojo\.png/).fill('El brindis');
 
     // Las dos terminan, con el aviso y sin bloquear la pantalla.
@@ -118,7 +118,7 @@ test('subir dos fotos, una con descripción: Compartida, toast y miniatura JPEG'
 
     // "Subir otras fotos" limpia el lote; "Listo, volver al álbum" vuelve.
     await page.getByRole('button', { name: 'Subir otras fotos' }).click();
-    await expect(page.getByText('0 de 4 fotos')).toBeVisible();
+    await expect(page.getByTestId('upload-count')).toHaveText(/^0 fotos/);
     await page.getByRole('link', { name: 'Listo, volver al álbum' }).click();
     await expect(page).toHaveURL(new RegExp(`/evento/${evento.slug}/album$`));
   } finally {

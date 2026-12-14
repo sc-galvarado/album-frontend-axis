@@ -27,7 +27,6 @@ export const descripcionBodySchema = z.object({
 
 /** `data` de GET /api/album/config */
 export const albumConfigDataSchema = z.object({
-  maxFotosPorSubida: z.number().int().min(1),
   maxMbPorFoto: z.number().int().min(1),
   formatos: z.array(z.string()),
 });

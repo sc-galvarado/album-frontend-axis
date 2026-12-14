@@ -1,4 +1,4 @@
-import { CircleCheck, ImageIcon, LoaderCircle, WifiOff, X } from 'lucide-react';
+import { CircleCheck, ImageIcon, WifiOff, X } from 'lucide-react';
 import { useEffect } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -16,12 +16,9 @@ const COUNTER_FROM = 250;
 function Status({ item }: { item: UploadItem }) {
   switch (item.status) {
     case 'preparando':
-      return (
-        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <LoaderCircle aria-hidden className="size-4 animate-spin" />
-          Preparando…
-        </p>
-      );
+      // Espera su turno para achicarse (de a una, para no llenar la memoria con muchas fotos):
+      // se ve como "En cola", sin animación, aunque haya decenas.
+      return <p className="text-sm text-muted-foreground">En cola</p>;
     case 'en-cola':
       return <p className="text-sm text-muted-foreground">En cola</p>;
     case 'subiendo':

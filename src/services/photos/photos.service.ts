@@ -28,7 +28,7 @@ import type {
  */
 export const UPLOAD_TIMEOUT = 180_000;
 
-/** GET /api/album/config (público): máximo de fotos por vez, peso máximo y formatos. */
+/** GET /api/album/config (público): peso máximo y formatos. */
 export async function getConfig(signal?: AbortSignal): Promise<AlbumConfig> {
   const response = await api.get<unknown>('/album/config', { signal });
   return parseApiData(albumConfigDataSchema, response);

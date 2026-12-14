@@ -81,13 +81,15 @@ describe('cola de subidas', () => {
   describe('agregar', () => {
     it('cada foto tiene su ID de subida y pasa de preparando a en-cola con su vista previa', async () => {
       const { runner, items, deps } = setup();
-      const created = runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg')], 4);
+      const created = runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg')]);
       expect(created).toHaveLength(2);
       expect(created[0]?.uploadId).not.toBe(created[1]?.uploadId);
       expect(items().every((item) => item.status === 'preparando')).toBe(true);
       await tick();
-      expect(deps.prepare).toHaveBeenCalledTimes(2);
+      // Solo se achica la que sigue; la segunda espera a que la primera se suba.
+      expect(deps.prepare).toHaveBeenCalledTimes(1);
       expect(items()[0]?.previewUrl).toMatch(/^blob:preview-/);
+      expect(items()[1]?.status).toBe('preparando');
     });
 
     it('achica de a una foto por vez', async () => {
@@ -102,30 +104,55 @@ describe('cola de subidas', () => {
           return { blob: file, preview: null, width: 1, height: 1, asIs: true };
         },
       });
-      runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg'), image('c.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg'), image('c.jpg')]);
       await tick(100);
       expect(maxActive).toBe(1);
     });
 
     it('rechaza lo que no es imagen con el aviso "Solo se pueden subir fotos."', () => {
       const { runner, items, deps } = setup();
-      runner.addFiles('fiesta', [image('v.mp4', 'video/mp4'), image('a.jpg')], 4);
+      runner.addFiles('fiesta', [image('v.mp4', 'video/mp4'), image('a.jpg')]);
       expect(deps.notify.rejected).toHaveBeenCalledWith('Solo se pueden subir fotos.');
       expect(items()).toHaveLength(1);
     });
 
-    it('si se eligen más del máximo agrega las primeras y avisa (el lote cuenta las que ya hay)', () => {
+    it('no tiene tope: entran todas las fotos, de cualquier cantidad, sin avisos', () => {
       const { runner, items, deps } = setup();
-      runner.addFiles('fiesta', [image('1.jpg'), image('2.jpg'), image('3.jpg')], 4);
-      runner.addFiles('fiesta', [image('4.jpg'), image('5.jpg'), image('6.jpg')], 4);
-      expect(items().map((item) => item.fileName)).toEqual(['1.jpg', '2.jpg', '3.jpg', '4.jpg']);
-      expect(deps.notify.rejected).toHaveBeenCalledWith('Podés subir hasta 4 fotos por vez.');
+      const many = Array.from({ length: 60 }, (_, index) => image(`${index}.jpg`));
+      runner.addFiles('fiesta', many);
+      runner.addFiles('fiesta', [image('extra.jpg')]);
+      expect(items()).toHaveLength(61);
+      expect(deps.notify.rejected).not.toHaveBeenCalled();
+    });
+
+    it('con muchas fotos achica una sola a la vez y la siguiente recién cuando la anterior se subió', async () => {
+      const prepared: string[] = [];
+      const { runner, uploads, items } = setup({
+        prepare: async (file) => {
+          prepared.push(file.name);
+          return { blob: file, preview: null, width: 1, height: 1, asIs: true };
+        },
+      });
+      runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg'), image('c.jpg')]);
+      await tick();
+      expect(prepared).toEqual(['a.jpg']);
+      expect(items().filter((item) => item.status === 'en-cola')).toHaveLength(0);
+
+      uploads[0]?.resolve(foto('f1'));
+      await tick();
+      expect(prepared).toEqual(['a.jpg', 'b.jpg']);
+      uploads[1]?.resolve(foto('f2'));
+      await tick();
+      expect(prepared).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+      uploads[2]?.resolve(foto('f3'));
+      await tick();
+      expect(items().every((item) => item.status === 'compartida')).toBe(true);
     });
 
     it('el máximo es por evento: otro evento tiene su propio lote', () => {
       const { runner, items } = setup();
-      runner.addFiles('uno', [image('1.jpg'), image('2.jpg')], 2);
-      runner.addFiles('dos', [image('3.jpg')], 2);
+      runner.addFiles('uno', [image('1.jpg'), image('2.jpg')]);
+      runner.addFiles('dos', [image('3.jpg')]);
       expect(items()).toHaveLength(3);
     });
 
@@ -133,7 +160,7 @@ describe('cola de subidas', () => {
       const { runner, items } = setup({
         prepare: () => Promise.reject(new UnreadableImageError()),
       });
-      runner.addFiles('fiesta', [image('iphone.heic', 'image/heic')], 4);
+      runner.addFiles('fiesta', [image('iphone.heic', 'image/heic')]);
       await tick();
       expect(items()[0]).toMatchObject({
         status: 'error',
@@ -143,7 +170,7 @@ describe('cola de subidas', () => {
 
     it('un error de preparación que no es de imagen también se muestra como foto ilegible', async () => {
       const { runner, items } = setup({ prepare: () => Promise.reject(new NotAnImageError()) });
-      runner.addFiles('fiesta', [image('a.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       expect(items()[0]?.errorMessage).toBe('Solo se pueden subir fotos.');
     });
@@ -152,20 +179,20 @@ describe('cola de subidas', () => {
   describe('subir', () => {
     it('sube de a una por vez, en orden, aunque haya varias en cola', async () => {
       const { runner, uploads, items } = setup();
-      runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg'), image('c.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg'), image('c.jpg')]);
       await tick();
       expect(uploads).toHaveLength(1);
-      expect(items().map((item) => item.status)).toEqual(['subiendo', 'en-cola', 'en-cola']);
+      expect(items().map((item) => item.status)).toEqual(['subiendo', 'preparando', 'preparando']);
 
       uploads[0]?.resolve(foto('f1'));
       await tick();
       expect(uploads).toHaveLength(2);
-      expect(items().map((item) => item.status)).toEqual(['compartida', 'subiendo', 'en-cola']);
+      expect(items().map((item) => item.status)).toEqual(['compartida', 'subiendo', 'preparando']);
     });
 
     it('manda el slug, el uploadId y el archivo, y refleja el progreso', async () => {
       const { runner, uploads, items } = setup();
-      const [created] = runner.addFiles('fiesta', [image('a.jpg')], 4);
+      const [created] = runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       const sent = uploads[0]?.input;
       expect(sent).toMatchObject({ slug: 'fiesta', uploadId: created?.uploadId });
@@ -175,7 +202,7 @@ describe('cola de subidas', () => {
 
     it('al terminar guarda la foto devuelta y la marca compartida', async () => {
       const { runner, uploads, items } = setup();
-      runner.addFiles('fiesta', [image('a.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       uploads[0]?.resolve(foto('f1'));
       await tick();
@@ -185,14 +212,14 @@ describe('cola de subidas', () => {
 
     it('avisa una sola vez cuando termina todo el lote: "1 foto compartida" y "3 fotos compartidas"', async () => {
       const first = setup();
-      first.runner.addFiles('fiesta', [image('a.jpg')], 4);
+      first.runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       first.uploads[0]?.resolve(foto('f1'));
       await tick();
       expect(first.deps.notify.shared).toHaveBeenCalledExactlyOnceWith(1);
 
       const batch = setup();
-      batch.runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg'), image('c.jpg')], 4);
+      batch.runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg'), image('c.jpg')]);
       await tick();
       for (const id of ['f1', 'f2', 'f3']) {
         batch.uploads.at(-1)?.resolve(foto(id));
@@ -206,7 +233,7 @@ describe('cola de subidas', () => {
   describe('reintentos solos', () => {
     it('ante un error de red reintenta con el MISMO uploadId y con espera creciente 1 s, 2 s, 4 s…', async () => {
       const { runner, uploads, items } = setup();
-      const [created] = runner.addFiles('fiesta', [image('a.jpg')], 4);
+      const [created] = runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
 
       uploads[0]?.reject(axiosNetworkError());
@@ -237,7 +264,7 @@ describe('cola de subidas', () => {
 
     it('la espera no pasa de 30 s y no tiene límite de intentos', async () => {
       const { runner, uploads } = setup();
-      runner.addFiles('fiesta', [image('a.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       for (let attempt = 0; attempt < 12; attempt += 1) {
         uploads.at(-1)?.reject(axiosNetworkError());
@@ -248,7 +275,7 @@ describe('cola de subidas', () => {
 
     it.each([500, 503, 408])('un %i también se reintenta solo', async (status) => {
       const { runner, uploads, items } = setup();
-      runner.addFiles('fiesta', [image('a.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       uploads[0]?.reject(axiosResponseError(status, apiErrorBody(status, 'Error', 'Falló.')));
       await tick();
@@ -259,7 +286,7 @@ describe('cola de subidas', () => {
 
     it('un 429 respeta Retry-After (en segundos) en vez de la espera creciente', async () => {
       const { runner, uploads, items } = setup();
-      runner.addFiles('fiesta', [image('a.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       uploads[0]?.reject(
         axiosResponseError(429, apiErrorBody(429, 'Demasiadas fotos', 'Esperá.'), {
@@ -277,7 +304,7 @@ describe('cola de subidas', () => {
     it('el evento `online` reintenta de inmediato', async () => {
       const { runner, uploads } = setup();
       runner.start();
-      runner.addFiles('fiesta', [image('a.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       uploads[0]?.reject(axiosNetworkError());
       await tick();
@@ -290,17 +317,17 @@ describe('cola de subidas', () => {
 
     it('mientras reintenta, la foto de atrás espera (sigue de a una)', async () => {
       const { runner, uploads, items } = setup();
-      runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg')]);
       await tick();
       uploads[0]?.reject(axiosNetworkError());
       await tick(500);
-      expect(items().map((item) => item.status)).toEqual(['reintentando', 'en-cola']);
+      expect(items().map((item) => item.status)).toEqual(['reintentando', 'preparando']);
       expect(uploads).toHaveLength(1);
     });
 
     it('un 503 que se recupera termina compartida', async () => {
       const { runner, uploads, items } = setup();
-      runner.addFiles('fiesta', [image('a.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       uploads[0]?.reject(axiosResponseError(503, apiErrorBody(503, 'No disponible', 'Falló.')));
       await tick(1000);
@@ -324,7 +351,7 @@ describe('cola de subidas', () => {
       'un %i deja la foto en error con el mensaje de la API, sin reintentar',
       async (status, title, message) => {
         const { runner, uploads, items } = setup();
-        runner.addFiles('fiesta', [image('a.jpg')], 4);
+        runner.addFiles('fiesta', [image('a.jpg')]);
         await tick();
         uploads[0]?.reject(axiosResponseError(status, apiErrorBody(status, title, message)));
         await tick(60_000);
@@ -335,7 +362,7 @@ describe('cola de subidas', () => {
 
     it('un 400 muestra el motivo del campo', async () => {
       const { runner, uploads, items } = setup();
-      runner.addFiles('fiesta', [image('a.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       uploads[0]?.reject(
         axiosResponseError(
@@ -351,7 +378,7 @@ describe('cola de subidas', () => {
 
     it('"Reintentar" vuelve a la cola con el mismo uploadId', async () => {
       const { runner, uploads, items } = setup();
-      const [created] = runner.addFiles('fiesta', [image('a.jpg')], 4);
+      const [created] = runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       uploads[0]?.reject(
         axiosResponseError(413, apiErrorBody(413, 'Foto muy pesada', 'La foto supera los 15 MB.')),
@@ -366,7 +393,7 @@ describe('cola de subidas', () => {
 
     it('tras un 409 "Reintentar" genera un uploadId NUEVO', async () => {
       const { runner, uploads } = setup();
-      const [created] = runner.addFiles('fiesta', [image('a.jpg')], 4);
+      const [created] = runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       uploads[0]?.reject(
         axiosResponseError(
@@ -392,7 +419,7 @@ describe('cola de subidas', () => {
           Promise.resolve({ blob: file, preview: null, width: 1, height: 1, asIs: true }),
         );
       const { runner, uploads, items } = setup({ prepare });
-      const [created] = runner.addFiles('fiesta', [image('a.jpg')], 4);
+      const [created] = runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       expect(items()[0]?.status).toBe('error');
       runner.retry(created?.localId ?? '');
@@ -403,7 +430,7 @@ describe('cola de subidas', () => {
 
     it('un 401 vacía la cola (el registro ya se borró)', async () => {
       const { runner, uploads, items } = setup();
-      runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg')]);
       await tick();
       uploads[0]?.reject(
         axiosResponseError(
@@ -418,13 +445,13 @@ describe('cola de subidas', () => {
   });
 
   describe('quitar y cancelar', () => {
-    it('quitar una foto en cola la saca y libera su vista previa', async () => {
+    it('quitar una foto que espera su turno la saca de la cola', async () => {
       const { runner, uploads, items, deps } = setup();
-      const created = runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg')], 4);
+      const created = runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg')]);
       await tick();
       runner.remove(created[1]?.localId ?? '');
       expect(items().map((item) => item.fileName)).toEqual(['a.jpg']);
-      expect(deps.revokeObjectURL).toHaveBeenCalledTimes(1);
+      expect(deps.revokeObjectURL).not.toHaveBeenCalled(); // todavía no tenía vista previa
       uploads[0]?.resolve(foto('f1'));
       await tick();
       expect(uploads).toHaveLength(1);
@@ -432,7 +459,7 @@ describe('cola de subidas', () => {
 
     it('quitar la que está subiendo cancela el request con AbortSignal y sigue con la siguiente', async () => {
       const { runner, uploads, items } = setup();
-      const created = runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg')], 4);
+      const created = runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg')]);
       await tick();
       const signal = uploads[0]?.input.signal;
       expect(signal?.aborted).toBe(false);
@@ -447,7 +474,7 @@ describe('cola de subidas', () => {
 
     it('quitar la que espera un reintento corta la espera', async () => {
       const { runner, uploads, items } = setup();
-      const [created] = runner.addFiles('fiesta', [image('a.jpg')], 4);
+      const [created] = runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       uploads[0]?.reject(axiosNetworkError());
       await tick();
@@ -459,7 +486,7 @@ describe('cola de subidas', () => {
 
     it('"Subir otras fotos" saca solo las compartidas', async () => {
       const { runner, uploads, items } = setup();
-      runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg'), image('b.jpg')]);
       await tick();
       uploads[0]?.resolve(foto('f1'));
       await tick();
@@ -475,7 +502,7 @@ describe('cola de subidas', () => {
   describe('descripción', () => {
     it('si se escribe antes de que salga el request, va en el request', async () => {
       const { runner, uploads, items, deps } = setup();
-      const [created] = runner.addFiles('fiesta', [image('a.jpg')], 4);
+      const [created] = runner.addFiles('fiesta', [image('a.jpg')]);
       runner.setDescription(created?.localId ?? '', '  El brindis  ');
       await tick();
       expect(uploads[0]?.input.descripcion).toBe('El brindis');
@@ -487,14 +514,14 @@ describe('cola de subidas', () => {
 
     it('sin descripción el request no la manda', async () => {
       const { runner, uploads } = setup();
-      runner.addFiles('fiesta', [image('a.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       expect(uploads[0]?.input.descripcion).toBeUndefined();
     });
 
     it('si se escribe mientras sube, se guarda con el PATCH al terminar', async () => {
       const { runner, uploads, items, deps } = setup();
-      const [created] = runner.addFiles('fiesta', [image('a.jpg')], 4);
+      const [created] = runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       runner.setDescription(created?.localId ?? '', 'Después');
       uploads[0]?.resolve(foto('f1'));
@@ -507,7 +534,7 @@ describe('cola de subidas', () => {
 
     it('si se escribe después de subir, syncDescription manda el PATCH (y vaciarla manda null)', async () => {
       const { runner, uploads, items, deps } = setup();
-      const [created] = runner.addFiles('fiesta', [image('a.jpg')], 4);
+      const [created] = runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       uploads[0]?.resolve(foto('f1'));
       await tick();
@@ -527,7 +554,7 @@ describe('cola de subidas', () => {
 
     it('sin cambios no manda el PATCH, y antes de subir tampoco', async () => {
       const { runner, uploads, deps } = setup();
-      const [created] = runner.addFiles('fiesta', [image('a.jpg')], 4);
+      const [created] = runner.addFiles('fiesta', [image('a.jpg')]);
       await runner.syncDescription(created?.localId ?? '');
       await tick();
       uploads[0]?.resolve(foto('f1'));
@@ -550,7 +577,7 @@ describe('cola de subidas', () => {
             ),
           ),
       });
-      const [created] = runner.addFiles('fiesta', [image('a.jpg')], 4);
+      const [created] = runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       uploads[0]?.resolve(foto('f1'));
       await tick();
@@ -572,7 +599,7 @@ describe('cola de subidas', () => {
       window.dispatchEvent(idle);
       expect(idle.defaultPrevented).toBe(false);
 
-      runner.addFiles('fiesta', [image('a.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       const busy = new Event('beforeunload', { cancelable: true });
       window.dispatchEvent(busy);
@@ -589,7 +616,7 @@ describe('cola de subidas', () => {
     it('un error definitivo ya no cuenta como pendiente', async () => {
       const { runner, uploads } = setup();
       runner.start();
-      runner.addFiles('fiesta', [image('a.jpg')], 4);
+      runner.addFiles('fiesta', [image('a.jpg')]);
       await tick();
       uploads[0]?.reject(axiosResponseError(415, apiErrorBody(415, 'Formato', 'Solo fotos.')));
       await tick();

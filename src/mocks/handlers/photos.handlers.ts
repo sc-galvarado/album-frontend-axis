@@ -16,7 +16,7 @@ import type { AlbumConfig, Foto } from '@/types/photos/photos.type';
 /**
  * Handlers de la subida de fotos, con los ejemplos de
  * `docs/api/contratos.md#feature-3-fase-1-subida-de-fotos`. Todo en memoria:
- * - `GET /album/config`: máximo 4 fotos por vez.
+ * - `GET /album/config`: peso máximo y formatos (sin tope de fotos).
  * - `POST /album/:slug/fotos`: `201` con la foto; el mismo `uploadId` de la misma persona da `200`
  *   (reintento) con la misma foto; el de otra persona, `409`. `403` si la persona no está en la
  *   lista del evento, `404` si no existe, `401` sin token.
@@ -27,7 +27,6 @@ import type { AlbumConfig, Foto } from '@/types/photos/photos.type';
  */
 
 export const albumConfig: AlbumConfig = {
-  maxFotosPorSubida: 4,
   maxMbPorFoto: 15,
   formatos: ['image/jpeg', 'image/png', 'image/webp'],
 };

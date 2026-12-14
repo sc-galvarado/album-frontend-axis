@@ -60,7 +60,7 @@ describe('/evento/$slug/subir', () => {
     expect(camera).toHaveAttribute('accept', 'image/*');
     expect(camera).toHaveAttribute('capture', 'environment');
     expect(gallery()).toHaveAttribute('multiple');
-    expect(await screen.findByText('0 de 4 fotos')).toBeInTheDocument();
+    expect(await screen.findByTestId('upload-count')).toHaveTextContent('0 fotos');
     expect(screen.getByRole('link', { name: 'Listo, volver al álbum' })).toHaveAttribute(
       'href',
       `/evento/${TODAY_EVENT_SLUG}/album`,
@@ -75,7 +75,7 @@ describe('/evento/$slug/subir', () => {
   it('elegir dos fotos: las sube de a una, las marca Compartida y avisa "2 fotos compartidas"', async () => {
     const { user } = await openSubir();
     await user.upload(gallery(), [photo('a.jpg'), photo('b.png', 'image/png')]);
-    expect(await screen.findByText('2 de 4 fotos')).toBeInTheDocument();
+    expect(await screen.findByTestId('upload-count')).toHaveTextContent(/^2 fotos/);
     expect(rows()).toHaveLength(2);
     await waitFor(() => expect(screen.getAllByText('Compartida')).toHaveLength(2));
     expect(await screen.findByText('2 fotos compartidas')).toBeInTheDocument();
@@ -93,15 +93,15 @@ describe('/evento/$slug/subir', () => {
     ).toBeInTheDocument();
   });
 
-  it('si se eligen más de 4 agrega las primeras y avisa "Podés subir hasta 4 fotos por vez."', async () => {
+  it('no hay tope: 60 fotos entran a la lista y el contador dice "60 fotos"', async () => {
     const { user } = await openSubir();
     await user.upload(
       gallery(),
-      Array.from({ length: 6 }, (_, index) => photo(`f${index}.jpg`)),
+      Array.from({ length: 60 }, (_, index) => photo(`f${index}.jpg`)),
     );
-    expect(await screen.findByText('Podés subir hasta 4 fotos por vez.')).toBeInTheDocument();
-    expect(rows()).toHaveLength(4);
-    expect(screen.getByText('4 de 4 fotos')).toBeInTheDocument();
+    expect(await screen.findByTestId('upload-count')).toHaveTextContent(/^60 fotos/);
+    expect(rows()).toHaveLength(60);
+    expect(screen.queryByText(/Podés subir hasta/)).not.toBeInTheDocument();
   });
 
   it('un video se rechaza al elegirlo: "Solo se pueden subir fotos."', async () => {
@@ -109,7 +109,7 @@ describe('/evento/$slug/subir', () => {
     await user.upload(gallery(), photo('video.mp4', 'video/mp4'));
     expect(await screen.findByText('Solo se pueden subir fotos.')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Fotos para subir' })).not.toBeInTheDocument();
-    expect(screen.getByText('0 de 4 fotos')).toBeInTheDocument();
+    expect(screen.getByTestId('upload-count')).toHaveTextContent('0 fotos');
   });
 
   describe('estados de cada fila', () => {
@@ -203,7 +203,7 @@ describe('/evento/$slug/subir', () => {
       await screen.findByText(/^Subiendo \d+%$/);
       await user.click(screen.getByRole('button', { name: 'Quitar a.jpg' }));
       expect(screen.queryByRole('list', { name: 'Fotos para subir' })).not.toBeInTheDocument();
-      expect(screen.getByText('0 de 4 fotos')).toBeInTheDocument();
+      expect(screen.getByTestId('upload-count')).toHaveTextContent('0 fotos');
     });
 
     it('con todas compartidas, "Subir otras fotos" limpia el lote', async () => {
@@ -211,7 +211,7 @@ describe('/evento/$slug/subir', () => {
       await user.upload(gallery(), photo());
       await user.click(await screen.findByRole('button', { name: 'Subir otras fotos' }));
       expect(screen.queryByRole('list', { name: 'Fotos para subir' })).not.toBeInTheDocument();
-      expect(screen.getByText('0 de 4 fotos')).toBeInTheDocument();
+      expect(screen.getByTestId('upload-count')).toHaveTextContent('0 fotos');
     });
   });
 
