@@ -6,6 +6,8 @@ export interface ConfettiBurst {
   /** Cambia con cada ráfaga. */
   id: number;
   count: number;
+  /** Desde dónde sale, como fracción del ancho y del alto (por defecto, el centro). */
+  origin?: { x: number; y: number };
 }
 
 const DURATION_MS = 4_500;
@@ -31,8 +33,8 @@ export function Confetti({ burst }: { burst: ConfettiBurst | null }) {
       '--uno-gris-uno',
     ].map(themeColor);
     const pieces = Array.from({ length: burst.count }, () => ({
-      x: width / 2 + (Math.random() - 0.5) * 400 * k,
-      y: height * 0.52,
+      x: width * (burst.origin?.x ?? 0.5) + (Math.random() - 0.5) * 400 * k,
+      y: height * (burst.origin?.y ?? 0.52),
       vx: (Math.random() - 0.5) * 28 * k,
       vy: (-Math.random() * 28 - 8) * k,
       w: (10 + Math.random() * 12) * k,

@@ -132,6 +132,19 @@ export const winnerSchema = z.object({
   premio: z.object({ id: z.uuid(), nombre: z.string(), fotoUrl: z.string().nullable() }),
 });
 
+/** Cómo se sortea un bloque (feature 5, fase 5: reemplaza a `unoAUno`). */
+export const BLOCK_MODES = ['completo', 'uno-a-uno', 'cinco-a-cinco'] as const;
+export const BLOCK_MODE_MESSAGE = 'Elegí cómo se sortea el bloque.';
+export const blockModeSchema = z.enum(BLOCK_MODES, { message: BLOCK_MODE_MESSAGE });
+export type BlockMode = z.infer<typeof blockModeSchema>;
+export const BLOCK_MODE_LABELS: Record<BlockMode, string> = {
+  completo: 'Completo',
+  'uno-a-uno': '1 a 1',
+  'cinco-a-cinco': '5 a 5',
+};
+/** Un bloque 5 a 5 saca siempre de a 5 premios por tirada. */
+export const FIVE_BY_FIVE = 5;
+
 export const blockSchema = z.object({
   id: z.uuid(),
   numero: z.number().int().min(1),
@@ -139,8 +152,7 @@ export const blockSchema = z.object({
   sorteadoEn: z.string().nullable(),
   lugares: z.array(slotSchema),
   siguiente: z.boolean(),
-  /** Feature 5: el bloque se sortea de a un premio por tirada. */
-  unoAUno: z.boolean(),
+  modo: blockModeSchema,
   /**
    * En el orden de salida si el bloque está sorteado; `[]` si está pendiente (el panel los muestra
    * como `premio → nombre`). Un bloque 1 a 1 a medias trae los que ya salieron.
@@ -167,11 +179,6 @@ export const addSlotsBodySchema = z.object({
 // --- Bloques 1 a 1 (feature 5, fase 1) ----------------------------------------------------
 // Copia de la sección "Feature 5, fase 1: bloques 1 a 1" de `docs/api/contratos.md`.
 
-/** Body de PUT /api/bloques/:bloqueId/uno-a-uno */
-export const oneByOneBodySchema = z.object({
-  unoAUno: z.boolean({ message: 'Indicá si el bloque se sortea 1 a 1.' }),
-});
-
 /** El próximo lugar a sortear de un bloque 1 a 1 no terminado. */
 export const nextPrizeSchema = z.object({
   lugarId: z.uuid(),
@@ -181,9 +188,70 @@ export const nextPrizeSchema = z.object({
   total: z.number().int().min(1),
 });
 
-/** Body de POST /api/sorteos/:sorteoId/bloques/dividir */
-export const splitBodySchema = z.object({
+// --- Bloques 5 a 5, dividir en cascada e importar premios (feature 5, fase 5) -----------------
+// Copia de la sección "Feature 5, fase 5: bloques 5 a 5, dividir en cascada e importar premios"
+// de `docs/api/contratos.md`.
+
+/** Body de PUT /api/bloques/:bloqueId/modo (reemplaza a `.../uno-a-uno`). */
+export const blockModeBodySchema = z.object({ modo: blockModeSchema });
+
+/** La próxima tirada de un bloque 5 a 5 no terminado (no adelanta qué premios salen). */
+export const nextRoundSchema = z.object({
+  numero: z.number().int().min(1),
+  total: z.number().int().min(1),
+  /** Cuántos ganadores saca esa tirada: `min(5, lugares sin ganador)`. */
+  cantidad: z.number().int().min(1).max(FIVE_BY_FIVE),
+});
+
+export const SPLIT_STEPS_MAX = 5;
+
+export const splitStepSchema = z.object({
   tamano: z.number().int().min(1, BLOCK_SIZE_MESSAGE).max(BLOCK_SIZE_MAX, BLOCK_SIZE_MESSAGE),
+  modo: blockModeSchema,
+});
+
+/** Body de POST /api/sorteos/:sorteoId/bloques/dividir (el body viejo `{ tamano }` ya no se acepta). */
+export const splitBodySchema = z.object({
+  escalones: z.array(splitStepSchema).min(1).max(SPLIT_STEPS_MAX),
+  sobrantes: blockModeSchema,
+});
+
+// Importar premios: el navegador lee el Excel y manda las filas crudas (la validación es del backend).
+// Una hoja sin encabezados se manda con `filas: []` y el backend la saltea con un aviso.
+export const IMPORT_PRIZES_MAX_SHEETS = 200;
+export const IMPORT_PRIZES_MAX_ROWS_PER_SHEET = 2_000;
+/** Tope de lugares (suma de todas las cantidades) por importación (`IMPORT_MAX_SLOTS` del contrato). */
+export const IMPORT_PRIZES_MAX_SLOTS = 10_000;
+export const IMPORT_PRIZES_MAX_ROWS = 20_000;
+
+export const importPrizeRowSchema = z.object({
+  fila: z.number().int().min(1),
+  cantidad: z.union([z.string(), z.number(), z.null()]).optional(),
+  descripcion: z.union([z.string(), z.number(), z.null()]).optional(),
+});
+
+export const importPrizeSheetSchema = z.object({
+  nombre: z.string().min(1).max(255),
+  filas: z.array(importPrizeRowSchema).max(IMPORT_PRIZES_MAX_ROWS_PER_SHEET),
+});
+
+/** Body de POST /api/sorteos/:sorteoId/premios/importar */
+export const importPrizesBodySchema = z.object({
+  archivo: z.string().min(1).max(255),
+  hojas: z.array(importPrizeSheetSchema).min(1).max(IMPORT_PRIZES_MAX_SHEETS),
+});
+
+/** Un error del `400` "Revisá el archivo": `data.errores` (hasta 100, por hoja y fila). */
+export const importPrizeErrorSchema = z.object({
+  hoja: z.string(),
+  fila: z.number().int(),
+  campo: z.string(),
+  mensaje: z.string(),
+});
+export const importPrizeErrorsDataSchema = z.object({
+  errores: z.array(importPrizeErrorSchema),
+  /** El total real de errores (`errores` trae hasta 100). */
+  totalErrores: z.number().int().min(0).optional(),
 });
 
 /** `data` de GET /api/sorteos/:sorteoId y de cada operación de bloques y lugares. */
@@ -226,9 +294,11 @@ export const drawBlockSchema = z.object({
   estado: z.enum(BLOCK_STATES),
   sorteadoEn: z.string().nullable(),
   siguiente: z.boolean(),
-  unoAUno: z.boolean(),
+  modo: blockModeSchema,
   /** Solo un bloque 1 a 1 no terminado; `null` en los demás. */
   siguientePremio: nextPrizeSchema.nullable(),
+  /** Solo un bloque 5 a 5 no terminado; `null` en los demás. */
+  siguienteTirada: nextRoundSchema.nullable(),
   premios: z.array(
     z.object({
       premioId: z.uuid(),
@@ -268,9 +338,9 @@ export const drawResultDataSchema = z.object({
   ganadores: z.array(winnerSchema),
   /** Los que quedan después del sorteo. */
   elegibles: z.number().int().min(0),
-  /** Solo en un bloque 1 a 1: `true` con la tirada del último lugar. */
+  /** Solo en un bloque 1 a 1 o 5 a 5: `true` con la tirada del último lugar. */
   terminado: z.boolean().optional(),
-  /** Solo en un bloque 1 a 1: los lugares que quedan por sortear. */
+  /** Solo en un bloque 1 a 1 o 5 a 5: los lugares que quedan por sortear. */
   restantes: z.number().int().min(0).optional(),
 });
 

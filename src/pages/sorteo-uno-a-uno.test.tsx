@@ -46,7 +46,7 @@ function setup(options: { estado?: 'abierto' | 'cerrado' | 'borrador'; progress?
   const tv = seedPrize(sorteo.id, 'Smart TV', 1);
   const normal = seedPrize(sorteo.id, 'Vale', 2);
   const one = seedBlock(sorteo.id, {
-    unoAUno: true,
+    modo: 'uno-a-uno',
     lugares: [
       [termo.id, 2],
       [tv.id, 1],
@@ -63,40 +63,80 @@ const BOLETOS = ['047', '084', '121', '158'];
 const reelDigits = () => screen.getAllByTestId('reel').map((reel) => reel.textContent);
 const winnerRows = () => screen.queryAllByTestId('winner-row');
 
-describe('panel: switch "Sorteo 1 a 1"', () => {
+/** Los botones del selector de modo de una tarjeta de bloque. */
+const modeButtons = (card: HTMLElement, numero: number) => {
+  const group = within(card).getByRole('group', { name: `Cómo se sortea el bloque ${numero}` });
+  return {
+    group,
+    completo: within(group).getByRole('button', { name: 'Completo' }),
+    uno: within(group).getByRole('button', { name: '1 a 1' }),
+    cinco: within(group).getByRole('button', { name: '5 a 5' }),
+  };
+};
+
+describe('panel: selector de modo', () => {
   beforeEach(() => {
     setMockSession(true);
     blockRequests.length = 0;
   });
 
-  it('prende y apaga el switch con PUT .../uno-a-uno y marca el bloque con "1 a 1"', async () => {
+  it('elige el modo con PUT .../modo y marca el bloque con "1 a 1" o "5 a 5"', async () => {
     const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo', estado: 'abierto' });
     const premio = seedPrize(sorteo.id, 'Termo UNO', 2);
     const block = seedBlock(sorteo.id, { lugares: [[premio.id, 2]] });
     const user = userEvent.setup();
     renderApp(`/admin/sorteos/${sorteo.id}/bloques`);
     const card = await screen.findByTestId('block-card');
-    const toggle = within(card).getByRole('switch', { name: 'Sorteo 1 a 1' });
-    expect(toggle).toHaveAttribute('aria-checked', 'false');
-    expect(within(card).queryByTestId('block-one-by-one-mark')).not.toBeInTheDocument();
+    const modes = modeButtons(card, 1);
+    expect(modes.completo).toHaveAttribute('aria-pressed', 'true');
+    expect(within(card).queryByTestId('block-mode-mark')).not.toBeInTheDocument();
 
-    await user.click(toggle);
-    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
-    expect(blockRequests.at(-1)).toEqual({ route: 'uno-a-uno', body: { unoAUno: true } });
-    expect(within(card).getByTestId('block-one-by-one-mark')).toHaveTextContent('1 a 1');
-    expect(block.unoAUno).toBe(true);
+    await user.click(modes.uno);
+    await waitFor(() => expect(modes.uno).toHaveAttribute('aria-pressed', 'true'));
+    expect(blockRequests.at(-1)).toEqual({ route: 'modo', body: { modo: 'uno-a-uno' } });
+    expect(within(card).getByTestId('block-mode-mark')).toHaveTextContent('1 a 1');
+    expect(block.modo).toBe('uno-a-uno');
 
-    await user.click(toggle);
-    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
+    await user.click(modes.cinco);
+    await waitFor(() => expect(modes.cinco).toHaveAttribute('aria-pressed', 'true'));
+    expect(blockRequests.at(-1)).toEqual({ route: 'modo', body: { modo: 'cinco-a-cinco' } });
+    expect(within(card).getByTestId('block-mode-mark')).toHaveTextContent('5 a 5');
+
+    await user.click(modes.completo);
+    await waitFor(() => expect(modes.completo).toHaveAttribute('aria-pressed', 'true'));
+    expect(within(card).queryByTestId('block-mode-mark')).not.toBeInTheDocument();
+  });
+
+  it('cada botón del selector tiene 44 px de área táctil', async () => {
+    const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo', estado: 'abierto' });
+    const premio = seedPrize(sorteo.id, 'Termo UNO', 2);
+    seedBlock(sorteo.id, { lugares: [[premio.id, 2]] });
+    renderApp(`/admin/sorteos/${sorteo.id}/bloques`);
+    const modes = modeButtons(await screen.findByTestId('block-card'), 1);
+    for (const button of [modes.completo, modes.uno, modes.cinco]) {
+      expect(button.className).toContain('min-h-11');
+    }
+  });
+
+  it('explica cada modo debajo del selector', async () => {
+    const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo', estado: 'abierto' });
+    const premio = seedPrize(sorteo.id, 'Termo UNO', 12);
+    seedBlock(sorteo.id, { lugares: [[premio.id, 12]], modo: 'cinco-a-cinco' });
+    renderApp(`/admin/sorteos/${sorteo.id}/bloques`);
+    const card = await screen.findByTestId('block-card');
+    expect(card).toHaveTextContent(
+      'Cada tirada saca 5 premios, con 5 filas de rodillos · 3 tiradas (la última de 2).',
+    );
   });
 
   it('con el sorteo cerrado queda deshabilitado y lo explica', async () => {
     const { sorteo } = setup({ estado: 'cerrado' });
     renderApp(`/admin/sorteos/${sorteo.id}/bloques`);
     const [card] = await screen.findAllByTestId('block-card');
+    const modes = modeButtons(card as HTMLElement, 1);
     expect(
-      within(card as HTMLElement).getByRole('switch', { name: 'Sorteo 1 a 1' }),
-    ).toBeDisabled();
+      [modes.completo, modes.uno, modes.cinco].every((button) => button.hasAttribute('disabled')),
+    ).toBe(true);
     expect(card).toHaveTextContent('El sorteo está cerrado');
   });
 
@@ -107,9 +147,12 @@ describe('panel: switch "Sorteo 1 a 1"', () => {
     expect(within(card as HTMLElement).getByTestId('block-state')).toHaveTextContent(
       'En curso · 2 de 3',
     );
+    const locked = modeButtons(card as HTMLElement, 1);
     expect(
-      within(card as HTMLElement).getByRole('switch', { name: 'Sorteo 1 a 1' }),
-    ).toBeDisabled();
+      [locked.completo, locked.uno, locked.cinco].every((button) =>
+        button.hasAttribute('disabled'),
+      ),
+    ).toBe(true);
     expect(card).toHaveTextContent('El bloque ya empezó a sortearse');
     expect(within(card as HTMLElement).getAllByTestId('slot-chip')).toHaveLength(2);
     expect(
@@ -119,9 +162,7 @@ describe('panel: switch "Sorteo 1 a 1"', () => {
       within(card as HTMLElement).queryByRole('button', { name: /Eliminar bloque/ }),
     ).not.toBeInTheDocument();
     // El otro bloque sigue siendo editable.
-    expect(
-      within(other as HTMLElement).getByRole('switch', { name: 'Sorteo 1 a 1' }),
-    ).toBeEnabled();
+    expect(modeButtons(other as HTMLElement, 2).uno).toBeEnabled();
     expect(one.id).toBeTruthy();
   });
 });

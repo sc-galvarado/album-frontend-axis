@@ -22,6 +22,7 @@ import { formatDate, formatNumber } from '@/lib/format';
 import { albumZipUrl } from '@/lib/photo-admin';
 import { useVisibilityMutation } from '@/mutation/photos/moderation.mutation';
 import { eventDetailOptions } from '@/queries/events/events.queries';
+import { PhotoRanking } from '@/components/fotos/photo-ranking';
 import { adminPhotosOptions, adminSummaryOptions } from '@/queries/photos/photos.queries';
 import { PHOTO_STATES } from '@/schemas/photos/photos.schema';
 import { selectPending, useAlbumLiveStore } from '@/store/album-live.store';
@@ -300,6 +301,8 @@ function Moderation({ evento }: { evento: Evento }) {
         </ToggleGroup>
         <LiveIndicator slug={eventoId} />
       </div>
+
+      <PhotoRanking eventoId={eventoId} />
 
       <NewPhotosPill count={pending.length} onClick={showPending} />
 

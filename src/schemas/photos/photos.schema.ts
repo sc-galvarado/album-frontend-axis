@@ -110,6 +110,17 @@ export const fotosAdminDataSchema = z.object({
   ultimoCambio: z.number().int().min(0),
 });
 
+/** Una fila del top de quienes más fotos subieron. */
+export const rankingFilaSchema = z.object({
+  posicion: z.number().int().min(1),
+  participante: z.object({ id: z.string(), nombre: z.string(), boleto: z.number().int().min(1) }),
+  visibles: z.number().int().min(0),
+  ocultas: z.number().int().min(0),
+});
+
+/** `data` de GET /api/eventos/:eventoId/fotos/ranking (el top 10 por fotos visibles). */
+export const rankingDataSchema = z.object({ ranking: z.array(rankingFilaSchema) });
+
 /** Body de PUT /api/fotos/:fotoId/visibilidad */
 export const visibilidadBodySchema = z.object({ oculta: z.boolean() });
 

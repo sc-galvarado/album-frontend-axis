@@ -15,6 +15,8 @@ import type {
   fotoDataSchema,
   fotoSchema,
   presentacionDataSchema,
+  rankingDataSchema,
+  rankingFilaSchema,
 } from '@/schemas/photos/photos.schema';
 
 export type AlbumConfig = z.infer<typeof albumConfigDataSchema>;
@@ -74,3 +76,6 @@ export type PresentationSource =
 export type PresentationChange =
   | { type: 'foto-nueva' | 'foto-visible' | 'foto-actualizada'; foto: Foto }
   | { type: 'foto-oculta' | 'foto-eliminada'; id: string };
+
+export type RankingData = z.infer<typeof rankingDataSchema>;
+export type RankingFila = z.infer<typeof rankingFilaSchema>;

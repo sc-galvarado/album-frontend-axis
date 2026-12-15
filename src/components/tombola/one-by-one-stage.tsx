@@ -12,6 +12,8 @@ interface ReelsProps {
   /** Cuántos rodillos ya frenaron, de izquierda a derecha. */
   stopped: number;
   spinning: boolean;
+  /** `row`: la versión chica de una fila de 5 a 5. */
+  size?: 'lg' | 'row';
 }
 
 /**
@@ -19,7 +21,9 @@ interface ReelsProps {
  * (el único uso de `Math.random`: es decoración, el ganador ya lo eligió el backend); al frenar,
  * cada uno queda en el dígito del boleto ganador.
  */
-export function DigitReels({ count, digits, stopped, spinning }: ReelsProps) {
+export function DigitReels({ count, digits, stopped, spinning, size = 'lg' }: ReelsProps) {
+  const row = size === 'row';
+  const compact = row && count > 4;
   const [noise, setNoise] = useState<number[]>(() => Array.from({ length: count }, () => 0));
 
   useEffect(() => {
@@ -36,7 +40,12 @@ export function DigitReels({ count, digits, stopped, spinning }: ReelsProps) {
       data-testid="reels"
       role="img"
       aria-label={digits ? `Boleto ${digits.join('')}` : 'Boleto'}
-      className="flex items-center justify-center gap-5 group-data-[fluid=true]/stage:gap-2"
+      className={cn(
+        'flex items-center justify-center',
+        row
+          ? 'gap-2 group-data-[fluid=true]/stage:gap-1'
+          : 'gap-5 group-data-[fluid=true]/stage:gap-2',
+      )}
     >
       {Array.from({ length: count }, (_, index) => {
         const isSpinning = spinning && index >= stopped && digits !== null;
@@ -47,8 +56,20 @@ export function DigitReels({ count, digits, stopped, spinning }: ReelsProps) {
             data-testid="reel"
             data-state={digits === null ? 'idle' : isSpinning ? 'spinning' : 'stopped'}
             className={cn(
-              'grid h-[250px] w-[165px] place-items-center overflow-hidden rounded-3xl border-[6px] bg-brand-foreground text-[190px] leading-none font-black text-brand tabular-nums shadow-[inset_0_-12px_0_rgba(0,0,0,.12)] group-data-[fluid=true]/stage:h-[110px] group-data-[fluid=true]/stage:w-[72px] group-data-[fluid=true]/stage:rounded-2xl group-data-[fluid=true]/stage:border-4 group-data-[fluid=true]/stage:text-[78px]',
-              isSpinning ? 'border-brand-accent' : 'border-primary',
+              'grid place-items-center overflow-hidden bg-brand-foreground leading-none font-black text-brand tabular-nums',
+              row
+                ? cn(
+                    'h-[115px] rounded-2xl border-[5px] shadow-[inset_0_-6px_0_rgba(0,0,0,.12)] group-data-[fluid=true]/stage:h-[54px] group-data-[fluid=true]/stage:rounded-lg group-data-[fluid=true]/stage:border-[3px]',
+                    compact
+                      ? 'w-[77px] text-[72px] group-data-[fluid=true]/stage:w-[30px] group-data-[fluid=true]/stage:text-[32px]'
+                      : 'w-[100px] text-[86px] group-data-[fluid=true]/stage:w-[38px] group-data-[fluid=true]/stage:text-[38px]',
+                  )
+                : 'h-[250px] w-[165px] rounded-3xl border-[6px] text-[190px] shadow-[inset_0_-12px_0_rgba(0,0,0,.12)] group-data-[fluid=true]/stage:h-[110px] group-data-[fluid=true]/stage:w-[72px] group-data-[fluid=true]/stage:rounded-2xl group-data-[fluid=true]/stage:border-4 group-data-[fluid=true]/stage:text-[78px]',
+              isSpinning
+                ? 'border-brand-accent'
+                : row && digits === null
+                  ? 'border-gris-uno'
+                  : 'border-primary',
             )}
           >
             <span aria-hidden className={cn(isSpinning && 'blur-[3px]')}>

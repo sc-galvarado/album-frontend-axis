@@ -79,7 +79,7 @@ describe('/admin/sorteos/$id/bloques: bloques', () => {
       const success = vi.spyOn(toast, 'success');
       await openRaffle(sorteo.id);
       const user = userEvent.setup();
-      const input = screen.getByLabelText('Premios por bloque');
+      const input = screen.getByLabelText('Tamaño del escalón 1');
       await user.clear(input);
       await user.type(input, '3');
       await user.click(screen.getByRole('button', { name: 'Dividir automáticamente' }));
@@ -87,7 +87,10 @@ describe('/admin/sorteos/$id/bloques: bloques', () => {
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(blockChips(0)).toEqual(['Smart TV', 'Vale de compras', 'Vale de compras']);
       expect(blockChips(1)).toEqual(['Vale de compras']);
-      expect(blockRequests[0]).toEqual({ route: 'dividir', body: { tamano: 3 } });
+      expect(blockRequests[0]).toEqual({
+        route: 'dividir',
+        body: { escalones: [{ tamano: 3, modo: 'completo' }], sobrantes: 'completo' },
+      });
       expect(success).toHaveBeenCalledWith('4 premios en 2 bloques');
       expect(poolChips()).toEqual([]);
       expect(screen.getByText('Todos los premios están en un bloque.')).toBeInTheDocument();
@@ -118,22 +121,25 @@ describe('/admin/sorteos/$id/bloques: bloques', () => {
       await user.click(await screen.findByRole('button', { name: 'Dividir' }));
       await waitFor(() => expect(blockCards()).toHaveLength(1));
       expect(blockChips(0)).toHaveLength(4);
-      expect(blockRequests[0]).toEqual({ route: 'dividir', body: { tamano: 10 } });
+      expect(blockRequests[0]).toEqual({
+        route: 'dividir',
+        body: { escalones: [{ tamano: 10, modo: 'completo' }], sobrantes: 'completo' },
+      });
     });
 
     it('un tamaño fuera de 1 a 100 se marca y no manda nada', async () => {
       const { sorteo } = setup();
       await openRaffle(sorteo.id);
       const user = userEvent.setup();
-      const input = screen.getByLabelText('Premios por bloque');
+      const input = screen.getByLabelText('Tamaño del escalón 1');
       await user.clear(input);
       await user.type(input, '0');
-      await user.click(screen.getByRole('button', { name: 'Dividir automáticamente' }));
       expect(
         await screen.findByText(
           'El tamaño del bloque tiene que ser un número entero entre 1 y 100.',
         ),
       ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Dividir automáticamente' })).toBeDisabled();
       expect(blockRequests).toEqual([]);
     });
 
@@ -356,7 +362,7 @@ describe('/admin/sorteos/$id/bloques: bloques', () => {
         within(card)
           .getAllByRole('button')
           .map((button) => button.textContent?.trim()),
-      ).toEqual(['Volver a sortear el bloque']);
+      ).toEqual(['Volver a sortear el bloque', 'Completo', '1 a 1', '5 a 5']);
       expect(within(card).getByTestId('slot-chip')).toHaveAttribute('draggable', 'false');
       const pooled = chipOf(screen.getByTestId('unassigned-zone'), 'Vale de compras');
       fireEvent.dragStart(pooled, { dataTransfer });

@@ -12,13 +12,14 @@ import {
   deletePrizePhoto,
   deleteRaffle,
   addBlockSlots,
+  importPrizes,
   annulBlock,
   deleteSlot,
   drawBlock,
   moveSlot,
   reorderBlocks,
   reorderPrizes,
-  setBlockOneByOne,
+  setBlockMode,
   setRaffleState,
   splitBlocks,
   updatePrize,
@@ -27,6 +28,9 @@ import {
 } from '@/services/raffles/raffles.service';
 import type {
   AgregarLugaresBody,
+  DividirBody,
+  ImportarPremiosBody,
+  ModoBloque,
   Premio,
   PremioBody,
   Sorteo,
@@ -214,7 +218,7 @@ function replaceDetail(queryClient: QueryClient, raffleId: string, detail: Sorte
 export function useSplitBlocksMutation(raffleId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (tamano: number) => splitBlocks(raffleId, tamano),
+    mutationFn: (body: DividirBody) => splitBlocks(raffleId, body),
     meta: QUIET,
     onSuccess: (detail) => replaceDetail(queryClient, raffleId, detail),
     onError: () => refreshDetail(queryClient, raffleId),
@@ -259,14 +263,29 @@ export function useAddSlotsMutation(raffleId: string) {
   });
 }
 
-/** El switch "Sorteo 1 a 1" de un bloque: responde con el detalle completo. */
-export function useSetOneByOneMutation(raffleId: string) {
+/** El selector de modo de un bloque (Completo, 1 a 1, 5 a 5): responde con el detalle completo. */
+export function useSetBlockModeMutation(raffleId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ blockId, unoAUno }: { blockId: string; unoAUno: boolean }) =>
-      setBlockOneByOne(blockId, unoAUno),
+    mutationFn: ({ blockId, modo }: { blockId: string; modo: ModoBloque }) =>
+      setBlockMode(blockId, modo),
     meta: QUIET,
     onSuccess: (detail) => replaceDetail(queryClient, raffleId, detail),
+    onError: () => refreshDetail(queryClient, raffleId),
+  });
+}
+
+/**
+ * Importar premios desde Excel (la carga inicial de un sorteo sin premios): reemplaza el detalle en
+ * la caché. El error lo muestra el diálogo (la lista del 400 o el mensaje del 409).
+ */
+export function useImportPrizesMutation(raffleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ImportarPremiosBody) => importPrizes(raffleId, body),
+    meta: QUIET,
+    retry: false,
+    onSuccess: ({ data }) => replaceDetail(queryClient, raffleId, data),
     onError: () => refreshDetail(queryClient, raffleId),
   });
 }

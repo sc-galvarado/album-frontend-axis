@@ -1,6 +1,7 @@
 import {
   ChevronDown,
   ChevronUp,
+  FileSpreadsheet,
   Gift,
   LoaderCircle,
   ImageOff,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 
+import { ImportPrizesDialog } from '@/components/sorteos/import-prizes-dialog';
 import {
   DeletePrizeDialog,
   EditPrizeDialog,
@@ -105,6 +107,7 @@ export function PrizeInventory({
   const [editing, setEditing] = useState<Premio | null>(null);
   const [deleting, setDeleting] = useState<Premio | null>(null);
   const [photoOf, setPhotoOf] = useState<Premio | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const move = (index: number, delta: -1 | 1) => {
     const target = index + delta;
@@ -126,11 +129,24 @@ export function PrizeInventory({
       </CardHeader>
       <CardContent className="flex flex-col gap-4 px-5">
         {premios.length === 0 ? (
-          <p className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
-            {readOnly
-              ? 'Este sorteo no tiene premios.'
-              : 'Todavía no hay premios. Agregá el primero abajo.'}
-          </p>
+          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
+            <p>
+              {readOnly
+                ? 'Este sorteo no tiene premios.'
+                : 'Todavía no hay premios. Agregá el primero abajo o cargalos todos desde un Excel.'}
+            </p>
+            {!readOnly && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 border-brand text-brand"
+                data-testid="import-prizes-button"
+                onClick={() => setImporting(true)}
+              >
+                <FileSpreadsheet /> Importar premios desde Excel
+              </Button>
+            )}
+          </div>
         ) : (
           <ul className="flex flex-col divide-y rounded-lg border" aria-label="Premios">
             {premios.map((premio, index) => (
@@ -243,6 +259,7 @@ export function PrizeInventory({
         )}
       </CardContent>
 
+      <ImportPrizesDialog raffleId={raffleId} open={importing} onOpenChange={setImporting} />
       <EditPrizeDialog raffleId={raffleId} premio={editing} onClose={() => setEditing(null)} />
       <DeletePrizeDialog raffleId={raffleId} premio={deleting} onClose={() => setDeleting(null)} />
       <PrizePhotoDialog

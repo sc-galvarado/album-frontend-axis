@@ -17,7 +17,7 @@ import { prizeFormSchema } from '@/schemas/raffles/raffles.schema';
 import type { PremioBody, PremioFormOutput, PremioFormValues } from '@/types/raffles/raffles.type';
 
 /**
- * Nombre y cantidad de un premio. Para agregar (`compact`: en una fila, con el botón "Agregar
+ * Nombre y cantidad de un premio. Para agregar (`compact`: el nombre en su fila y, abajo, cantidad y el botón "Agregar
  * premio") y para editar (en el diálogo, con "Guardar cambios").
  */
 export function PrizeForm({
@@ -60,15 +60,13 @@ export function PrizeForm({
       <form
         noValidate
         onSubmit={(event) => void form.handleSubmit(submit)(event)}
-        className={
-          compact ? 'flex flex-col gap-3 md:flex-row md:items-start' : 'flex flex-col gap-4'
-        }
+        className={compact ? 'flex flex-col gap-3' : 'flex flex-col gap-4'}
       >
         <FormField
           control={form.control}
           name="nombre"
           render={({ field }) => (
-            <FormItem className="md:flex-1">
+            <FormItem>
               <FormLabel>Premio</FormLabel>
               <FormControl>
                 <Input
@@ -83,34 +81,40 @@ export function PrizeForm({
             </FormItem>
           )}
         />
-        <FormField
-          control={form.control}
-          name="cantidad"
-          render={({ field }) => (
-            <FormItem className={compact ? 'md:w-28' : undefined}>
-              <FormLabel>Cantidad</FormLabel>
-              <FormControl>
-                <Input
-                  {...field}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  className="h-11"
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <Button
-          type="submit"
-          size="lg"
-          disabled={form.formState.isSubmitting}
-          className={compact ? 'md:mt-[1.625rem]' : 'w-full'}
+        {/* Compacto: el nombre va solo, a todo el ancho; abajo, la cantidad y el botón en una fila. */}
+        <div
+          className={compact ? 'flex flex-col gap-3 md:flex-row md:items-start' : 'contents'}
+          data-testid={compact ? 'prize-form-second-row' : undefined}
         >
-          {compact && <Plus />}
-          {form.formState.isSubmitting ? 'Guardando…' : submitLabel}
-        </Button>
+          <FormField
+            control={form.control}
+            name="cantidad"
+            render={({ field }) => (
+              <FormItem className={compact ? 'md:w-28' : undefined}>
+                <FormLabel>Cantidad</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    className="h-11"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <Button
+            type="submit"
+            size="lg"
+            disabled={form.formState.isSubmitting}
+            className={compact ? 'h-11 md:mt-[1.375rem] md:flex-1' : 'w-full'}
+          >
+            {compact && <Plus />}
+            {form.formState.isSubmitting ? 'Guardando…' : submitLabel}
+          </Button>
+        </div>
       </form>
     </Form>
   );

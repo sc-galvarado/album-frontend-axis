@@ -1,4 +1,8 @@
-import { parseApiData } from '@/features/axios/helpers/api-response.helper';
+import {
+  parseApiData,
+  parseApiResponse,
+  type ParsedApiResponse,
+} from '@/features/axios/helpers/api-response.helper';
 import { api } from '@/features/axios/lib/axios.lib';
 import {
   annulDataSchema,
@@ -14,7 +18,10 @@ import {
 import type {
   AgregarLugaresBody,
   AnulacionSorteo,
+  DividirBody,
   GanadoresEvento,
+  ImportarPremiosBody,
+  ModoBloque,
   PantallaTombola,
   Premio,
   PremioBody,
@@ -29,6 +36,9 @@ import type {
 
 /** Timeout de la subida de la foto de un premio (hasta 15 MB). */
 export const PRIZE_PHOTO_TIMEOUT = 120_000;
+
+/** Timeout de la importación de premios (hasta 20.000 filas). */
+export const IMPORT_PRIZES_TIMEOUT = 60_000;
 
 const id = encodeURIComponent;
 
@@ -108,9 +118,12 @@ export async function deletePrizePhoto(prizeId: string): Promise<Premio> {
 
 // --- Bloques y lugares (fase 2): cada operación responde con el detalle completo del sorteo ---
 
-/** POST /api/sorteos/:sorteoId/bloques/dividir: rearma los bloques pendientes de `tamano` lugares. */
-export async function splitBlocks(raffleId: string, tamano: number): Promise<SorteoDetalle> {
-  const response = await api.post<unknown>(`/sorteos/${id(raffleId)}/bloques/dividir`, { tamano });
+/**
+ * POST /api/sorteos/:sorteoId/bloques/dividir: rearma los bloques pendientes en cascada (cada
+ * escalón con su tamaño y modo; lo que sobra va a un último bloque con el modo de `sobrantes`).
+ */
+export async function splitBlocks(raffleId: string, body: DividirBody): Promise<SorteoDetalle> {
+  const response = await api.post<unknown>(`/sorteos/${id(raffleId)}/bloques/dividir`, body);
   return parseApiData(raffleDetailDataSchema, response);
 }
 
@@ -153,10 +166,24 @@ export async function addBlockSlots(
   return parseApiData(raffleDetailDataSchema, response);
 }
 
-/** PUT /api/bloques/:bloqueId/uno-a-uno: el switch "Sorteo 1 a 1" (solo sin ganadores). */
-export async function setBlockOneByOne(blockId: string, unoAUno: boolean): Promise<SorteoDetalle> {
-  const response = await api.put<unknown>(`/bloques/${id(blockId)}/uno-a-uno`, { unoAUno });
+/** PUT /api/bloques/:bloqueId/modo: Completo, 1 a 1 o 5 a 5 (solo sin ganadores). */
+export async function setBlockMode(blockId: string, modo: ModoBloque): Promise<SorteoDetalle> {
+  const response = await api.put<unknown>(`/bloques/${id(blockId)}/modo`, { modo });
   return parseApiData(raffleDetailDataSchema, response);
+}
+
+/**
+ * POST /api/sorteos/:sorteoId/premios/importar: la carga inicial de un sorteo sin premios, con las
+ * filas crudas que leyó el navegador. Responde con el detalle y los `warnings` (hojas salteadas).
+ */
+export async function importPrizes(
+  raffleId: string,
+  body: ImportarPremiosBody,
+): Promise<ParsedApiResponse<SorteoDetalle>> {
+  const response = await api.post<unknown>(`/sorteos/${id(raffleId)}/premios/importar`, body, {
+    timeout: IMPORT_PRIZES_TIMEOUT,
+  });
+  return parseApiResponse(raffleDetailDataSchema, response);
 }
 
 // --- Sorteo (fase 3) -------------------------------------------------------------------

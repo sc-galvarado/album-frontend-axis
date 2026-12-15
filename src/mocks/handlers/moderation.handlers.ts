@@ -158,6 +158,43 @@ export const listAdminPhotosHandler = http.get(
   },
 );
 
+/** Top 10 por fotos visibles (la persona es `nombre` + boleto; desempate por nombre en el mock). */
+export const photoRankingHandler = http.get(
+  '/api/eventos/:eventoId/fotos/ranking',
+  ({ params }) => {
+    if (!adminSessionOpen) return unauthorized();
+    const slug = slugOfEvent(String(params.eventoId));
+    if (!slug) return HttpResponse.json(eventNotFoundBody, { status: 404, headers: HEADERS });
+    const people = new Map<
+      string,
+      { nombre: string; boleto: number; visibles: number; ocultas: number }
+    >();
+    for (const foto of adminFotos(slug)) {
+      const key = `${foto.autor.boleto}`;
+      const row = people.get(key) ?? {
+        nombre: foto.autor.nombre,
+        boleto: foto.autor.boleto,
+        visibles: 0,
+        ocultas: 0,
+      };
+      if (foto.oculta) row.ocultas += 1;
+      else row.visibles += 1;
+      people.set(key, row);
+    }
+    const ranking = [...people.values()]
+      .filter((row) => row.visibles > 0)
+      .sort((a, b) => b.visibles - a.visibles || a.nombre.localeCompare(b.nombre))
+      .slice(0, 10)
+      .map((row, index) => ({
+        posicion: index + 1,
+        participante: { id: `mock-${row.boleto}`, nombre: row.nombre, boleto: row.boleto },
+        visibles: row.visibles,
+        ocultas: row.ocultas,
+      }));
+    return ok(200, 'Ranking de fotos', 'Quienes más fotos subieron.', { ranking });
+  },
+);
+
 export const setVisibilityHandler = http.put(
   '/api/fotos/:fotoId/visibilidad',
   async ({ request, params }) => {
@@ -265,6 +302,7 @@ export const createAdminPhotosStreamHandler = () =>
 
 export const moderationHandlers = [
   listAdminPhotosHandler,
+  photoRankingHandler,
   setVisibilityHandler,
   albumZipHandler,
   ...(typeof EventSource === 'undefined' ? [] : [createAdminPhotosStreamHandler()]),

@@ -70,3 +70,37 @@ export function reelCount(maxTicket: number, ...tickets: number[]): number {
 export function ticketDigits(boleto: number, count: number): string[] {
   return String(boleto).padStart(count, '0').split('');
 }
+
+// --- Filas de rodillos (bloque 5 a 5) ------------------------------------------------------
+// Tiempos del prototipo `docs/design/juegos-5a5/rodillos.html`: todas las filas giran juntas y
+// frenan de arriba a abajo, cada una con sus dígitos de izquierda a derecha.
+/** Cuánto giran todas las filas antes de que frene el primer dígito de la primera. */
+export const FIVE_SPIN_MS = 3_000;
+/** Entre que empieza a frenar una fila y la siguiente (de arriba a abajo). */
+export const FIVE_ROW_STEP_MS = 1_800;
+/** Entre que frena un dígito de una fila y el siguiente (de izquierda a derecha). */
+export const FIVE_DIGIT_STEP_MS = 330;
+/** Después de frenar el último dígito de una fila, antes de revelar su nombre y su premio. */
+export const FIVE_REVEAL_MS = 120;
+/** Después de revelar la última fila, antes de dar la tirada por terminada. */
+export const FIVE_TAIL_MS = 400;
+/** Con `prefers-reduced-motion` no hay giro: las filas aparecen frenadas una tras otra. */
+export const FIVE_REDUCED_START_MS = 150;
+export const FIVE_REDUCED_STEP_MS = 140;
+
+/** Cuándo (desde que empieza la tirada) frena el dígito `digit` de la fila `row` (desde 0). */
+export function fiveDigitStopAt(row: number, digit: number, reduced: boolean): number {
+  if (reduced) return 0;
+  return FIVE_SPIN_MS + row * FIVE_ROW_STEP_MS + digit * FIVE_DIGIT_STEP_MS;
+}
+
+/** Cuándo se revela el nombre y el premio de la fila `row`, con `count` dígitos por fila. */
+export function fiveRevealAt(row: number, count: number, reduced: boolean): number {
+  if (reduced) return FIVE_REDUCED_START_MS + row * FIVE_REDUCED_STEP_MS;
+  return fiveDigitStopAt(row, Math.max(0, count - 1), false) + FIVE_REVEAL_MS;
+}
+
+/** Cuándo termina la tirada de `rows` filas (la última ya está revelada). */
+export function fiveEndsAt(rows: number, count: number, reduced: boolean): number {
+  return fiveRevealAt(Math.max(0, rows - 1), count, reduced) + (reduced ? 0 : FIVE_TAIL_MS);
+}

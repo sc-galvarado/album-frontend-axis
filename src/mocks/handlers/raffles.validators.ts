@@ -87,8 +87,8 @@ export interface MockBlock {
   raffleId: string;
   position: number;
   estado: 'pendiente' | 'sorteado';
-  /** Feature 5: el bloque se sortea de a un premio por tirada. */
-  unoAUno?: boolean;
+  /** Feature 5, fase 5: cómo se sortea el bloque (sin `modo`, es `completo`). */
+  modo?: 'completo' | 'uno-a-uno' | 'cinco-a-cinco';
 }
 
 export interface MockSlot {

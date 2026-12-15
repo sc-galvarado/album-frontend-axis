@@ -7,6 +7,7 @@ import {
   getAlbumPresentation,
   getConfig,
   getPhoto,
+  getPhotoRanking,
   listAdminPhotos,
   listAlbum,
 } from '@/services/photos/photos.service';
@@ -20,6 +21,7 @@ export const photoKeys = {
   adminList: (eventoId: string, estado: PhotoState) =>
     [...photoKeys.admin(eventoId), 'list', estado] as const,
   adminSummary: (eventoId: string) => [...photoKeys.admin(eventoId), 'summary'] as const,
+  adminRanking: (eventoId: string) => [...photoKeys.admin(eventoId), 'ranking'] as const,
   detail: (fotoId: string) => [...photoKeys.all, 'detail', fotoId] as const,
   presentation: (source: PresentationSource) =>
     [
@@ -102,6 +104,16 @@ export function adminSummaryOptions(eventoId: string) {
     staleTime: 30_000,
     refetchOnWindowFocus: false,
     meta: { showToast: false },
+  });
+}
+
+/** El top 10 de quienes más fotos subieron. Lo vuelve a pedir la moderación con los eventos en vivo. */
+export function photoRankingOptions(eventoId: string) {
+  return queryOptions({
+    queryKey: photoKeys.adminRanking(eventoId),
+    queryFn: ({ signal }) => getPhotoRanking(eventoId, signal),
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
 }
 

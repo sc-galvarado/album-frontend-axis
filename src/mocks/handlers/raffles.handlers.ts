@@ -11,7 +11,12 @@ import {
   type MockSlot,
   type MockRaffle,
 } from '@/mocks/handlers/raffles.validators';
-import { addSlotsBodySchema } from '@/schemas/raffles/raffles.schema';
+import {
+  addSlotsBodySchema,
+  blockModeBodySchema,
+  importPrizesBodySchema,
+  splitBodySchema,
+} from '@/schemas/raffles/raffles.schema';
 import type { Premio, Sorteo } from '@/types/raffles/raffles.type';
 
 /**
@@ -189,7 +194,7 @@ export function seedBlock(
   options: {
     estado?: 'pendiente' | 'sorteado';
     lugares?: Array<[prizeId: string, count: number]>;
-    unoAUno?: boolean;
+    modo?: 'completo' | 'uno-a-uno' | 'cinco-a-cinco';
   } = {},
 ): MockBlock {
   const block: MockBlock = {
@@ -197,7 +202,7 @@ export function seedBlock(
     raffleId,
     position: blocksOf(raffleId).length + 1,
     estado: options.estado ?? 'pendiente',
-    unoAUno: options.unoAUno ?? false,
+    modo: options.modo ?? 'completo',
   };
   blocks.push(block);
   for (const [prizeId, count] of options.lugares ?? []) {
@@ -343,7 +348,7 @@ function toDetail(raffle: MockRaffle) {
       sorteadoEn: item.estado === 'sorteado' ? '2026-12-20T21:00:00.000Z' : null,
       lugares: slotsIn(raffle.id, item.id).map((slot) => ({ id: slot.id, premioId: slot.prizeId })),
       siguiente: item.id === firstPending?.id,
-      unoAUno: item.unoAUno === true,
+      modo: item.modo ?? 'completo',
       ganadores: toGanadores(item),
     })),
     sinAsignar: free.map((slot) => ({ id: slot.id, premioId: slot.prizeId })),
@@ -587,18 +592,21 @@ export const splitBlocksHandler = http.post(
     const raffle = getMockRaffle(String(params.sorteoId));
     if (!raffle) return raffleGone();
     if (raffle.estado === 'cerrado') return closed();
-    const body = (await request.json()) as { tamano?: unknown };
-    blockRequests.push({ route: 'dividir', body });
-    const size = body.tamano;
-    if (typeof size !== 'number' || !Number.isInteger(size) || size < 1 || size > 100) {
+    const raw = (await request.json().catch(() => ({}))) as unknown;
+    blockRequests.push({ route: 'dividir', body: raw });
+    const parsed = splitBodySchema.safeParse(raw);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
       return invalid(
-        'tamano',
-        'El tamaño del bloque tiene que ser un número entero entre 1 y 100.',
+        issue?.path.join('.') || 'escalones',
+        issue?.message ?? 'Mandá los escalones y el modo de los sobrantes.',
       );
     }
     const drawnIds = new Set(
       blocksOf(raffle.id)
-        .filter((item) => item.estado === 'sorteado')
+        .filter(
+          (item) => item.estado === 'sorteado' || winners.some((win) => win.blockId === item.id),
+        )
         .map((item) => item.id),
     );
     const order = new Map(prizesOf(raffle.id).map((item) => [item.id, item.orden]));
@@ -616,12 +624,19 @@ export const splitBlocksHandler = http.post(
     toSplit.forEach((slot) => {
       slot.blockId = null;
     });
-    for (let start = 0; start < toSplit.length; start += size) {
-      const block = seedBlock(raffle.id);
+    // La cascada: cada escalón arma bloques mientras alcancen los lugares; lo que queda, un bloque.
+    let start = 0;
+    const makeBlock = (size: number, modo: 'completo' | 'uno-a-uno' | 'cinco-a-cinco') => {
+      const block = seedBlock(raffle.id, { modo });
       toSplit.slice(start, start + size).forEach((slot) => {
         slot.blockId = block.id;
       });
+      start += size;
+    };
+    for (const step of parsed.data.escalones) {
+      while (toSplit.length - start >= step.tamano) makeBlock(step.tamano, step.modo);
     }
+    if (toSplit.length - start > 0) makeBlock(toSplit.length - start, parsed.data.sobrantes);
     return detailOk(raffle, 'Bloques armados', 'Los bloques quedaron armados.');
   },
 );
@@ -942,7 +957,7 @@ export const MOCK_MAX_TICKET = 400;
 
 /** El próximo lugar sin ganador de un bloque 1 a 1 no terminado; `null` en los demás. */
 function nextPrize(block: MockBlock) {
-  if (!block.unoAUno || block.estado === 'sorteado') return null;
+  if (block.modo !== 'uno-a-uno' || block.estado === 'sorteado') return null;
   const all = slotsIn(block.raffleId, block.id);
   const next = all.find((slot) => !winners.some((winner) => winner.slotId === slot.id));
   const prize = next && prizes.find((candidate) => candidate.id === next.prizeId);
@@ -953,6 +968,20 @@ function nextPrize(block: MockBlock) {
     numero:
       all.length - all.filter((slot) => !winners.some((w) => w.slotId === slot.id)).length + 1,
     total: all.length,
+  };
+}
+
+/** La próxima tirada de un bloque 5 a 5 no terminado; `null` en los demás. No adelanta premios. */
+function nextRound(block: MockBlock) {
+  if (block.modo !== 'cinco-a-cinco' || block.estado === 'sorteado') return null;
+  const places = slotsIn(block.raffleId, block.id).length;
+  const won = winners.filter((item) => item.blockId === block.id).length;
+  const left = places - won;
+  if (left <= 0) return null;
+  return {
+    numero: Math.floor(won / 5) + 1,
+    total: Math.ceil(places / 5),
+    cantidad: Math.min(5, left),
   };
 }
 
@@ -999,8 +1028,9 @@ function toDrawScreen(raffle: MockRaffle) {
         estado: item.estado,
         sorteadoEn: item.estado === 'sorteado' ? '2026-12-20T21:00:00.000Z' : null,
         siguiente: item.id === firstPending?.id,
-        unoAUno: item.unoAUno === true,
+        modo: item.modo ?? 'completo',
         siguientePremio: nextPrize(item),
+        siguienteTirada: nextRound(item),
         premios: prizesOf(raffle.id)
           .filter((prize) => source.has(prize.id))
           .map((prize) => ({
@@ -1041,6 +1071,51 @@ export function seedOneByOneProgress(block: MockBlock, count: number): void {
     .slice(0, count)
     .forEach((slot, index) => pushOneWinner(block, slot, index + 1));
   elegibles -= count;
+}
+
+/**
+ * Una tirada 5 a 5: toma los siguientes `min(5, restantes)` lugares sin ganador, en el orden del
+ * inventario, y los reparte entre los ganadores. El mock no usa el azar: el ganador `i` se lleva el
+ * lugar `(i + 1) % cantidad` (así una prueba ve que el premio sale del ganador y no del orden).
+ */
+function drawFive(block: MockBlock, blockSlots: MockSlot[], raffle: MockRaffle) {
+  const own = winners.filter((item) => item.blockId === block.id);
+  const pending = blockSlots.filter((slot) => !own.some((item) => item.slotId === slot.id));
+  const take = pending.slice(0, 5);
+  if (take.length === 0)
+    return conflict('El bloque ya se sorteó', 'Anulá el sorteo del bloque para repetirlo.');
+  if (elegibles < take.length) {
+    return HttpResponse.json(
+      {
+        message: `Hay ${take.length} premios y solo ${elegibles} participantes elegibles.`,
+        data: { premios: take.length, elegibles },
+        title: 'Faltan participantes',
+        success: false,
+        statusCode: 409,
+      },
+      { status: 409, headers },
+    );
+  }
+  take.forEach((_, index) => {
+    const slot = take[(index + 1) % take.length];
+    if (slot) pushOneWinner(block, slot, own.length + index + 1);
+  });
+  elegibles -= take.length;
+  const remaining = pending.length - take.length;
+  if (remaining === 0) block.estado = 'sorteado';
+  const numero = blocksOf(raffle.id).findIndex((item) => item.id === block.id) + 1;
+  const fresh = toGanadores(block).filter((item) => item.orden > own.length);
+  if (drawLost) {
+    drawLost = false;
+    return HttpResponse.error();
+  }
+  return ok(200, 'Tirada sorteada', `Sorteamos una tirada del bloque ${numero}.`, {
+    bloque: { id: block.id, numero, sorteadoEn: '2026-12-20T21:00:00.000Z' },
+    ganadores: fresh,
+    elegibles,
+    terminado: remaining === 0,
+    restantes: remaining,
+  });
 }
 
 /** Cuántas tiradas 1 a 1 se pueden hacer todavía (las pruebas fuerzan "sin elegibles" con 0). */
@@ -1097,7 +1172,8 @@ export const drawBlockHandler = http.post('/api/bloques/:bloqueId/sortear', ({ p
   const blockSlots = slotsIn(raffle.id, block.id);
   if (blockSlots.length === 0)
     return conflict('El bloque está vacío', 'Agregá lugares al bloque antes de sortearlo.');
-  if (block.unoAUno) return drawOne(block, blockSlots, raffle);
+  if (block.modo === 'uno-a-uno') return drawOne(block, blockSlots, raffle);
+  if (block.modo === 'cinco-a-cinco') return drawFive(block, blockSlots, raffle);
   if (blockSlots.length > elegibles) {
     return HttpResponse.json(
       {
@@ -1325,9 +1401,9 @@ export const getEventWinnersHandler = http.get('/api/eventos/:eventoId/ganadores
 
 // --- Bloques 1 a 1 (feature 5, fase 1) -----------------------------------------------------
 
-/** `PUT /api/bloques/:id/uno-a-uno`: el switch; `409` si el sorteo está cerrado o el bloque ya empezó. */
-export const setOneByOneHandler = http.put(
-  '/api/bloques/:bloqueId/uno-a-uno',
+/** `PUT /api/bloques/:id/modo`: el selector; `409` si el sorteo está cerrado o el bloque ya empezó. */
+export const setBlockModeHandler = http.put(
+  '/api/bloques/:bloqueId/modo',
   async ({ params, request }) => {
     if (!sessionOpen) return unauthorized();
     const block = blocks.find((item) => item.id === String(params.bloqueId));
@@ -1344,20 +1420,183 @@ export const setOneByOneHandler = http.put(
         { status: 404, headers },
       );
     }
-    const body = (await request.json().catch(() => ({}))) as { unoAUno?: unknown };
-    blockRequests.push({ route: 'uno-a-uno', body });
-    if (typeof body.unoAUno !== 'boolean')
-      return invalid('unoAUno', 'Indicá si el bloque se sortea 1 a 1.');
+    const body = (await request.json().catch(() => ({}))) as { modo?: unknown };
+    blockRequests.push({ route: 'modo', body });
+    const parsed = blockModeBodySchema.safeParse(body);
+    if (!parsed.success) return invalid('modo', 'Elegí cómo se sortea el bloque.');
     if (raffle.estado === 'cerrado') return closed();
     if (block.estado === 'sorteado' || winners.some((item) => item.blockId === block.id))
       return conflict('El bloque ya empezó a sortearse', 'El bloque ya empezó a sortearse.');
-    block.unoAUno = body.unoAUno;
+    block.modo = parsed.data.modo;
     return detailOk(raffle, 'Bloque guardado', 'El bloque quedó guardado.');
   },
 );
 
+// --- Importar premios (feature 5, fase 5) --------------------------------------------------
+
+/** Sin mayúsculas, tildes ni espacios repetidos: así se comparan las descripciones. */
+function foldName(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function isBlankCell(value: string | number | null | undefined): boolean {
+  return value === null || value === undefined || String(value).trim() === '';
+}
+
+/** `POST /api/sorteos/:id/premios/importar`: una hoja por bloque, todo o nada. */
+export const importPrizesHandler = http.post(
+  '/api/sorteos/:sorteoId/premios/importar',
+  async ({ params, request }) => {
+    if (!sessionOpen) return unauthorized();
+    const raffle = getMockRaffle(String(params.sorteoId));
+    if (!raffle) return raffleGone();
+    const body = (await request.json().catch(() => ({}))) as unknown;
+    blockRequests.push({ route: 'importar', body });
+    const parsed = importPrizesBodySchema.safeParse(body);
+    if (!parsed.success) return invalid('hojas', 'Mandá el archivo con sus hojas.');
+    if (raffle.estado === 'cerrado') return closed();
+    if (prizesOf(raffle.id).length > 0)
+      return conflict(
+        'El sorteo ya tiene premios',
+        'La importación es para cargar los premios de un sorteo vacío.',
+      );
+
+    const errores: Array<{ hoja: string; fila: number; campo: string; mensaje: string }> = [];
+    const sheets: Array<{
+      nombre: string;
+      rows: Array<{ cantidad: number; descripcion: string }>;
+    }> = [];
+    const warnings: string[] = [];
+    for (const hoja of parsed.data.hojas) {
+      const rows: Array<{ cantidad: number; descripcion: string }> = [];
+      for (const fila of hoja.filas) {
+        if (isBlankCell(fila.cantidad) && isBlankCell(fila.descripcion)) continue;
+        const quantity = typeof fila.cantidad === 'number' ? fila.cantidad : Number(fila.cantidad);
+        const text = String(fila.descripcion ?? '');
+        const name = text.trim();
+        let failed = false;
+        if (
+          isBlankCell(fila.cantidad) ||
+          !Number.isInteger(quantity) ||
+          quantity < 1 ||
+          quantity > 500
+        ) {
+          errores.push({
+            hoja: hoja.nombre,
+            fila: fila.fila,
+            campo: 'cantidad',
+            mensaje: 'La cantidad tiene que ser un número entero entre 1 y 500.',
+          });
+          failed = true;
+        }
+        if (name.length < 2 || name.length > 120) {
+          errores.push({
+            hoja: hoja.nombre,
+            fila: fila.fila,
+            campo: 'descripcion',
+            mensaje: 'Escribí el nombre del premio (2 a 120 caracteres).',
+          });
+          failed = true;
+        }
+        if (!failed) rows.push({ cantidad: quantity, descripcion: name });
+      }
+      if (rows.length === 0) {
+        warnings.push(`La hoja "${hoja.nombre}" no tiene premios y se salteó.`);
+        continue;
+      }
+      sheets.push({ nombre: hoja.nombre, rows });
+    }
+    const totalSlots = sheets.reduce(
+      (sum, sheet) => sum + sheet.rows.reduce((inner, row) => inner + row.cantidad, 0),
+      0,
+    );
+    if (errores.length === 0 && totalSlots > 10_000) {
+      return HttpResponse.json(
+        {
+          message: `El archivo suma ${totalSlots} premios y el máximo es 10.000.`,
+          data: null,
+          title: 'Revisá el archivo',
+          success: false,
+          statusCode: 400,
+        },
+        { status: 400 },
+      );
+    }
+    if (errores.length > 0) {
+      return HttpResponse.json(
+        {
+          message: 'El archivo tiene filas con errores. No se importó nada.',
+          data: { errores: errores.slice(0, 100), totalErrores: errores.length },
+          title: 'Revisá el archivo',
+          success: false,
+          statusCode: 400,
+        },
+        { status: 400, headers },
+      );
+    }
+    if (sheets.length === 0) {
+      return HttpResponse.json(
+        {
+          message: 'El archivo no tiene premios.',
+          data: null,
+          title: 'Revisá el archivo',
+          success: false,
+          statusCode: 400,
+        },
+        { status: 400, headers },
+      );
+    }
+
+    const created = new Map<string, MockPrize>();
+    for (const sheet of sheets) {
+      for (const row of sheet.rows) {
+        const key = foldName(row.descripcion);
+        if (!created.has(key)) {
+          created.set(key, seedPrize(raffle.id, row.descripcion, 0));
+        }
+      }
+    }
+    let total = 0;
+    for (const sheet of sheets) {
+      const block = seedBlock(raffle.id);
+      for (const row of sheet.rows) {
+        const prize = created.get(foldName(row.descripcion));
+        if (!prize) continue;
+        prize.cantidad += row.cantidad;
+        for (let index = 0; index < row.cantidad; index += 1) {
+          slots.push({
+            id: uuid(3),
+            raffleId: raffle.id,
+            prizeId: prize.id,
+            blockId: block.id,
+          });
+        }
+        total += row.cantidad;
+      }
+    }
+    const response = HttpResponse.json(
+      {
+        statusCode: 201,
+        title: 'Premios importados',
+        message: `Importamos ${total} premios en ${sheets.length} bloques.`,
+        success: true,
+        data: toDetail(raffle),
+        ...(warnings.length > 0 ? { warnings } : {}),
+      },
+      { status: 201, headers },
+    );
+    return response;
+  },
+);
+
 export const rafflesHandlers = [
-  setOneByOneHandler,
+  setBlockModeHandler,
+  importPrizesHandler,
   annulBlockHandler,
   getResultsHandler,
   getResultsCsvHandler,

@@ -5,6 +5,7 @@ import { LogoUnoBadge } from '@/components/brand/logo-uno';
 import { AnnulConfirm } from '@/components/tombola/annul-confirm';
 import { WinnersPanel } from '@/components/tombola/draw-panels';
 import { Confetti, type ConfettiBurst } from '@/components/tombola/confetti';
+import { FiveByFiveStage, type FiveRowView } from '@/components/tombola/five-by-five-stage';
 import { OneByOneStage } from '@/components/tombola/one-by-one-stage';
 import { Kbd, RevealOverlay } from '@/components/tombola/reveal-overlay';
 import { Tombola } from '@/components/tombola/tombola';
@@ -12,17 +13,21 @@ import { getApiErrorInfo } from '@/features/axios/helpers/api-error.helper';
 import {
   applyAnnul,
   applyDrawResult,
-  applyOneByOneResult,
+  applyRoundResult,
   blockPrizeCount,
   initialSelection,
   isInProgress,
   nextPendingId,
+  roundOf,
   summarizePrizes,
 } from '@/features/raffles/draw-screen';
 import {
   SPIN_MS,
   ballOutAt,
   drumEndsAt,
+  fiveEndsAt,
+  fiveDigitStopAt,
+  fiveRevealAt,
   reelCount,
   reelStopAt,
   reelsEndAt,
@@ -33,6 +38,7 @@ import { useFullscreen } from '@/hooks/use-fullscreen';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { STAGE_HEIGHT, STAGE_WIDTH, useStageScale } from '@/hooks/use-stage-scale';
 import { formatNumber } from '@/lib/format';
+import { FIVE_BY_FIVE } from '@/schemas/raffles/raffles.schema';
 import { cn } from '@/lib/utils';
 import { useAnnulBlockMutation, useDrawBlockMutation } from '@/mutation/raffles/raffles.mutation';
 import { raffleKeys } from '@/queries/raffles/raffles.queries';
@@ -49,6 +55,15 @@ type Phase =
       terminado: boolean;
       count: number;
       prize: OneByOnePrize;
+    }
+  | {
+      kind: 'five';
+      blockId: string;
+      numero: number;
+      round: FiveRound;
+      winners: Ganador[];
+      terminado: boolean;
+      count: number;
     }
   | { kind: 'tombola'; blockId: string; numero: number; winners: Ganador[] }
   | {
@@ -73,6 +88,20 @@ interface OneByOneShown {
   winner: Ganador;
   count: number;
   prize: OneByOnePrize;
+}
+
+/** `Tirada 2 de 3` de un bloque 5 a 5. */
+interface FiveRound {
+  numero: number;
+  total: number;
+}
+
+/** La última tirada 5 a 5 ya revelada: sus filas se quedan en pantalla hasta la siguiente. */
+interface FiveShown {
+  blockId: string;
+  winners: Ganador[];
+  round: FiveRound;
+  count: number;
 }
 
 interface Notice {
@@ -128,6 +157,9 @@ export function DrawScreen({
   const [spinning, setSpinning] = useState(false);
   const [stopped, setStopped] = useState(0);
   const [shown, setShown] = useState<OneByOneShown | null>(null);
+  const [fiveStops, setFiveStops] = useState<number[]>([]);
+  const [fiveRevealed, setFiveRevealed] = useState(0);
+  const [fiveShown, setFiveShown] = useState<FiveShown | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lastDrawn, setLastDrawn] = useState<{ numero: number; winners: Ganador[] } | null>(null);
   const [confirmingAnnul, setConfirmingAnnul] = useState(false);
@@ -141,17 +173,19 @@ export function DrawScreen({
   const open = data.sorteo.estado === 'abierto';
   const prizeCount = selected ? blockPrizeCount(selected) : 0;
   const drawn = selected?.estado === 'sorteado';
-  const oneByOne = !!selected?.unoAUno;
+  const oneByOne = selected?.modo === 'uno-a-uno';
+  const fiveByFive = selected?.modo === 'cinco-a-cinco';
+  const nextRound = selected ? roundOf(selected) : null;
   const partial = !!selected && isInProgress(selected);
   const idle = phase.kind === 'idle';
   const canDraw = idle && open && !!selected && !drawn && prizeCount > 0 && !confirmingAnnul;
   const canAnnul = idle && open && (drawn || partial) && !confirmingAnnul;
 
   const confetti = useCallback(
-    (count: number) => {
+    (count: number, origin?: ConfettiBurst['origin']) => {
       if (reduced) return;
       bursts.current += 1;
-      setBurst({ id: bursts.current, count });
+      setBurst({ id: bursts.current, count, origin });
     },
     [reduced],
   );
@@ -178,7 +212,30 @@ export function DrawScreen({
       const fresh = await onReload();
       const block = fresh?.bloques.find((item) => item.id === blockId);
       const lastWinner = block?.ganadores[block.ganadores.length - 1];
-      if (fresh && block?.unoAUno && lastWinner && block.ganadores.length > previousWinners) {
+      if (fresh && block?.modo === 'cinco-a-cinco' && block.ganadores.length > previousWinners) {
+        // La tirada sí se guardó: se muestran sus filas ya reveladas, sin el giro.
+        const recovered = block.ganadores.slice(previousWinners).sort((a, b) => a.orden - b.orden);
+        setNotice(null);
+        setFiveShown({
+          blockId,
+          winners: recovered,
+          round: {
+            numero: Math.floor(previousWinners / FIVE_BY_FIVE) + 1,
+            total: Math.ceil(blockPrizeCount(block) / FIVE_BY_FIVE),
+          },
+          count: reelCount(fresh.boletoMaximo, ...recovered.map((winner) => winner.boleto)),
+        });
+        busy.current = false;
+        setPhase({ kind: 'idle' });
+        confetti(block.estado === 'sorteado' ? 260 : 150);
+        return;
+      }
+      if (
+        fresh &&
+        block?.modo === 'uno-a-uno' &&
+        lastWinner &&
+        block.ganadores.length > previousWinners
+      ) {
         // La tirada sí se guardó: se muestra el resultado sin el giro.
         setNotice(null);
         setShown({
@@ -222,8 +279,12 @@ export function DrawScreen({
     const blockId = selected.id;
     const previousWinners = selected.ganadores.length;
     const upcoming = selected.siguientePremio;
-    const single = selected.unoAUno;
+    const single = selected.modo === 'uno-a-uno';
+    const five = selected.modo === 'cinco-a-cinco';
+    const round = roundOf(selected);
+    const blockPlaces = blockPrizeCount(selected);
     setNotice(null);
+    if (five) setFiveShown(null); // el siguiente Espacio limpia las filas
     setPhase({ kind: 'requesting' });
     draw.mutate(blockId, {
       onSuccess: (response) => {
@@ -257,6 +318,24 @@ export function DrawScreen({
           return;
         }
         const winners = [...response.ganadores].sort((a, b) => a.orden - b.orden);
+        if (five && winners.length > 0) {
+          const count = reelCount(data.boletoMaximo, ...winners.map((item) => item.boleto));
+          setFiveRevealed(0);
+          setFiveStops(winners.map(() => (reduced ? count : 0)));
+          setPhase({
+            kind: 'five',
+            blockId,
+            numero: response.bloque.numero,
+            round: round ?? {
+              numero: Math.floor(previousWinners / FIVE_BY_FIVE) + 1,
+              total: Math.ceil(blockPlaces / FIVE_BY_FIVE),
+            },
+            winners,
+            terminado: response.terminado === true,
+            count,
+          });
+          return;
+        }
         setOut(0);
         setSpinning(true);
         setDrumRun((value) => value + 1);
@@ -274,7 +353,7 @@ export function DrawScreen({
         void onReload();
       },
     });
-  }, [canDraw, data.boletoMaximo, draw, onReload, recover, selected]);
+  }, [canDraw, data.boletoMaximo, draw, onReload, recover, reduced, selected]);
 
   // La tómbola: el bombo gira, salen las bolas una tras otra y se abre la revelación.
   useEffect(() => {
@@ -305,7 +384,7 @@ export function DrawScreen({
     const response = result.current;
     result.current = null;
     if (response) {
-      queryClient.setQueryData(raffleKeys.draw(raffleId), applyOneByOneResult(data, response));
+      queryClient.setQueryData(raffleKeys.draw(raffleId), applyRoundResult(data, response));
     }
     setShown({
       blockId: phase.blockId,
@@ -322,6 +401,67 @@ export function DrawScreen({
   useEffect(() => {
     finishRef.current = finishReels;
   });
+
+  /** Reveló la última fila: se guarda la tirada en la pantalla y las filas se quedan a la vista. */
+  const finishFive = () => {
+    if (phase.kind !== 'five') return;
+    const response = result.current;
+    result.current = null;
+    if (response) {
+      queryClient.setQueryData(raffleKeys.draw(raffleId), applyRoundResult(data, response));
+    }
+    setFiveShown({
+      blockId: phase.blockId,
+      winners: phase.winners,
+      round: phase.round,
+      count: phase.count,
+    });
+    setPhase({ kind: 'idle' });
+    busy.current = false;
+    if (phase.terminado) confetti(260);
+    void onReload();
+  };
+  const finishFiveRef = useRef(finishFive);
+  useEffect(() => {
+    finishFiveRef.current = finishFive;
+  });
+
+  // Las filas 5 a 5: giran juntas y frenan de arriba a abajo (cada una, de izquierda a derecha).
+  useEffect(() => {
+    if (phase.kind !== 'five') return;
+    const rows = phase.winners.length;
+    const timers: number[] = [];
+    if (!reduced) {
+      for (let row = 0; row < rows; row += 1) {
+        for (let digit = 0; digit < phase.count; digit += 1) {
+          timers.push(
+            window.setTimeout(
+              () =>
+                setFiveStops((current) =>
+                  current.map((value, index) => (index === row ? digit + 1 : value)),
+                ),
+              fiveDigitStopAt(row, digit, false),
+            ),
+          );
+        }
+      }
+    }
+    for (let row = 0; row < rows; row += 1) {
+      timers.push(
+        window.setTimeout(
+          () => {
+            setFiveRevealed(row + 1);
+            confetti(70, { x: 0.45, y: Math.min(0.9, 0.3 + row * 0.12) });
+          },
+          fiveRevealAt(row, phase.count, reduced),
+        ),
+      );
+    }
+    timers.push(
+      window.setTimeout(() => finishFiveRef.current(), fiveEndsAt(rows, phase.count, reduced)),
+    );
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [phase, reduced, confetti]);
 
   // El rodillo: giran juntos y frenan de izquierda a derecha; al frenar el último se revela.
   useEffect(() => {
@@ -364,6 +504,7 @@ export function DrawScreen({
         setLastDrawn((current) => (current?.numero === numero ? null : current));
         setSelectedId(blockId);
         setShown((current) => (current?.blockId === blockId ? null : current));
+        setFiveShown((current) => (current?.blockId === blockId ? null : current));
         setNotice(null);
         setConfirmingAnnul(false);
         void onReload();
@@ -392,6 +533,13 @@ export function DrawScreen({
     [closeReveal, confetti, phase],
   );
 
+  // Con la última tirada 5 a 5 ya a la vista, el siguiente Espacio pasa al siguiente bloque pendiente.
+  const finishedFive = !!selected && drawn && fiveShown?.blockId === selected.id;
+  const goNext = useCallback(() => {
+    const next = nextPendingId(data);
+    if (next && next !== selected?.id) select(next);
+  }, [data, select, selected?.id]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
@@ -405,7 +553,13 @@ export function DrawScreen({
         key.toLowerCase() === 'f';
       if (!known) return;
       event.preventDefault();
-      if (phase.kind === 'requesting' || phase.kind === 'tombola' || phase.kind === 'reels') return; // nada mientras corre
+      if (
+        phase.kind === 'requesting' ||
+        phase.kind === 'tombola' ||
+        phase.kind === 'reels' ||
+        phase.kind === 'five'
+      )
+        return; // nada mientras corre
       if (phase.kind === 'reveal') {
         if (FORWARD_KEYS.has(key) && !event.repeat) step(1);
         else if (BACK_KEYS.has(key)) step(-1);
@@ -414,7 +568,10 @@ export function DrawScreen({
       if (key.toLowerCase() === 'f') fullscreen.toggle();
       else if (key === 'ArrowUp') moveSelection(-1);
       else if (key === 'ArrowDown') moveSelection(1);
-      else if (FORWARD_KEYS.has(key) && !event.repeat) startDraw();
+      else if (FORWARD_KEYS.has(key) && !event.repeat) {
+        if (finishedFive) goNext();
+        else startDraw();
+      }
     };
     // El Espacio de un botón enfocado hace click al soltarse: se evita para no sortear dos veces.
     const onKeyUp = (event: KeyboardEvent) => {
@@ -426,7 +583,7 @@ export function DrawScreen({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [confirmingAnnul, fullscreen, moveSelection, phase, startDraw, step]);
+  }, [confirmingAnnul, finishedFive, fullscreen, goNext, moveSelection, phase, startDraw, step]);
 
   // Qué se ve en la lista de ganadores.
   let winners: Ganador[] = [];
@@ -440,6 +597,10 @@ export function DrawScreen({
   } else if (phase.kind === 'reels') {
     winners = selected?.ganadores ?? [];
     winnersTitle = `Ganadores · Bloque ${phase.numero}`;
+  } else if (phase.kind === 'five') {
+    // Las tiradas anteriores y, de arriba a abajo, las filas que ya frenaron en esta.
+    winners = [...(selected?.ganadores ?? []), ...phase.winners.slice(0, fiveRevealed)];
+    winnersTitle = `Ganadores · Bloque ${phase.numero}`;
   } else if ((drawn || partial) && selected) {
     winners = selected.ganadores;
     winnersTitle = `Ganadores · Bloque ${selected.numero}`;
@@ -452,7 +613,9 @@ export function DrawScreen({
       ? 'Saliendo de la tómbola…'
       : phase.kind === 'reels'
         ? 'Girando el rodillo…'
-        : 'Salen de la lista y no vuelven a participar';
+        : phase.kind === 'five'
+          ? 'Girando los rodillos…'
+          : 'Salen de la lista y no vuelven a participar';
 
   const showWinners = winners.length > 0;
   const blockMark = !selected
@@ -484,11 +647,13 @@ export function DrawScreen({
 
   const buttonLabel = drawn
     ? 'Sorteado'
-    : phase.kind === 'requesting' || phase.kind === 'reels'
+    : phase.kind === 'requesting' || phase.kind === 'reels' || phase.kind === 'five'
       ? 'Sorteando…'
       : oneByOne
         ? 'Sortear premio'
-        : 'Sortear bloque';
+        : fiveByFive
+          ? `Sortear ${nextRound?.cantidad ?? FIVE_BY_FIVE}`
+          : 'Sortear bloque';
 
   // Bloque 1 a 1: el rodillo, el premio de la tirada y, al frenar, el ganador.
   const shownHere = shown && shown.blockId === selected?.id ? shown : null;
@@ -506,6 +671,36 @@ export function DrawScreen({
       }
     : null;
   const stagePrize = reelsPrize ?? upcomingPrize;
+
+  // Bloque 5 a 5: una fila de rodillos por ganador de la tirada, sin premios hasta que frenan.
+  const fivePhase = phase.kind === 'five' ? phase : null;
+  const fiveShownHere = fiveShown && fiveShown.blockId === selected?.id ? fiveShown : null;
+  const fiveCount = fivePhase?.count ?? fiveShownHere?.count ?? reelCount(data.boletoMaximo);
+  const fiveRows: FiveRowView[] = fivePhase
+    ? fivePhase.winners.map((winner, index) => {
+        const stopped = fiveStops[index] ?? 0;
+        return {
+          digits: ticketDigits(winner.boleto, fiveCount),
+          stopped,
+          spinning: !reduced && stopped < fiveCount,
+          revealed:
+            index < fiveRevealed ? { nombre: winner.nombre, premio: winner.premio.nombre } : null,
+        };
+      })
+    : fiveShownHere
+      ? fiveShownHere.winners.map((winner) => ({
+          digits: ticketDigits(winner.boleto, fiveCount),
+          stopped: fiveCount,
+          spinning: false,
+          revealed: { nombre: winner.nombre, premio: winner.premio.nombre },
+        }))
+      : Array.from({ length: nextRound?.cantidad ?? 0 }, () => ({
+          digits: null,
+          stopped: 0,
+          spinning: false,
+          revealed: null,
+        }));
+  const fiveRound = fivePhase?.round ?? fiveShownHere?.round ?? nextRound;
 
   const stageStyle = fluid
     ? undefined
@@ -564,13 +759,19 @@ export function DrawScreen({
             data-testid="draw-body"
             data-winners={showWinners ? 'true' : 'false'}
             className={cn(
-              'relative z-1 grid h-[calc(1080px-126px)] px-10 py-8 transition-[grid-template-columns] duration-700 ease-out motion-reduce:transition-none group-data-[fluid=true]/stage:flex',
+              'relative z-1 grid h-[calc(1080px-126px)] px-10 transition-[grid-template-columns] duration-700 ease-out motion-reduce:transition-none group-data-[fluid=true]/stage:flex',
+              fiveByFive ? 'py-5' : 'py-8',
               showWinners ? 'grid-cols-[1fr_472px]' : 'grid-cols-[1fr_0px]',
               'group-data-[fluid=true]/stage:flex group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:flex-col group-data-[fluid=true]/stage:gap-3.5 group-data-[fluid=true]/stage:p-3.5',
             )}
           >
             <main className="flex min-h-0 flex-col items-center group-data-[fluid=true]/stage:order-first">
-              <div className="h-[150px] text-center group-data-[fluid=true]/stage:mb-1.5 group-data-[fluid=true]/stage:h-auto">
+              <div
+                className={cn(
+                  'text-center group-data-[fluid=true]/stage:mb-1.5 group-data-[fluid=true]/stage:h-auto',
+                  fiveByFive ? 'h-[104px]' : 'h-[150px]',
+                )}
+              >
                 <div
                   data-testid="current-block-state"
                   className="text-base font-bold tracking-[0.3em] text-primary uppercase group-data-[fluid=true]/stage:text-[11px]"
@@ -579,24 +780,50 @@ export function DrawScreen({
                 </div>
                 <div
                   data-testid="current-block"
-                  className="mt-2 text-[60px] leading-[1.05] font-black tracking-wide uppercase group-data-[fluid=true]/stage:text-3xl"
+                  className={cn(
+                    fiveByFive ? 'mt-0 group-data-[fluid=true]/stage:mt-2' : 'mt-2',
+                    'leading-[1.05] font-black tracking-wide uppercase group-data-[fluid=true]/stage:text-3xl',
+                    fiveByFive ? 'text-[40px]' : 'text-[60px]',
+                  )}
                 >
                   {selected ? `Bloque ${selected.numero}` : 'Sin bloques'}
                 </div>
-                <div className="mx-auto mt-2 max-w-[900px] text-[19px] tracking-wider text-gris-uno group-data-[fluid=true]/stage:text-[13px]">
+                <div
+                  className={cn(
+                    'mx-auto max-w-[900px] text-[19px] tracking-wider text-gris-uno group-data-[fluid=true]/stage:text-[13px]',
+                    fiveByFive
+                      ? 'mt-0 leading-tight group-data-[fluid=true]/stage:mt-2 group-data-[fluid=true]/stage:leading-normal'
+                      : 'mt-2',
+                  )}
+                >
                   {selected &&
                     (drawn
                       ? 'Este bloque ya se sorteó'
                       : prizeCount > 0
-                        ? oneByOne
-                          ? `Sorteo 1 a 1 · ${prizeCount} premios, uno por tirada · ${summarizePrizes(selected)}`
-                          : `${prizeCount} premios para ${prizeCount} personas · ${summarizePrizes(selected)}`
+                        ? fiveByFive
+                          ? `Sorteo 5 a 5 · ${prizeCount} premios, de a 5`
+                          : oneByOne
+                            ? `Sorteo 1 a 1 · ${prizeCount} premios, uno por tirada · ${summarizePrizes(selected)}`
+                            : `${prizeCount} premios para ${prizeCount} personas · ${summarizePrizes(selected)}`
                         : '')}
                 </div>
               </div>
 
-              <div className="relative h-[640px] w-[1000px] group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:w-full">
-                {oneByOne ? (
+              <div
+                className={cn(
+                  'relative h-[640px] group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:w-full',
+                  fiveByFive ? 'w-[1152px]' : 'w-[1000px]',
+                )}
+              >
+                {fiveByFive ? (
+                  <FiveByFiveStage
+                    label={fiveRound ? `Tirada ${fiveRound.numero} de ${fiveRound.total}` : null}
+                    rows={fiveRows}
+                    count={fiveCount}
+                    note={drawn ? 'Este bloque ya se sorteó' : 'Este bloque no tiene premios'}
+                    reduced={reduced}
+                  />
+                ) : oneByOne ? (
                   <OneByOneStage
                     label={stagePrize ? `Premio ${stagePrize.numero} de ${stagePrize.total}` : null}
                     prize={stagePrize}
@@ -729,7 +956,9 @@ export function DrawScreen({
         </div>
       </div>
       <p className="sr-only" aria-live="polite">
-        {phase.kind === 'tombola' || phase.kind === 'reels' ? 'Sorteando el bloque' : ''}
+        {phase.kind === 'tombola' || phase.kind === 'reels' || phase.kind === 'five'
+          ? 'Sorteando el bloque'
+          : ''}
       </p>
     </div>
   );

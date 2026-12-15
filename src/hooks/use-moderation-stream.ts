@@ -8,6 +8,8 @@ import { useAlbumLiveStore } from '@/store/album-live.store';
 
 /** Espera antes de volver a abrir el canal si el navegador lo dio por perdido (por ejemplo un 401). */
 export const MODERATION_REOPEN_MS = 5_000;
+/** Espera (debounce) antes de volver a pedir el ranking tras un cambio en vivo. */
+export const RANKING_REFRESH_MS = 1_500;
 
 /**
  * El tiempo real de la pantalla de moderación (SSE del Admin con `EventSource` y la cookie). Se abre
@@ -31,6 +33,14 @@ export function useModerationStream(
     const live = useAlbumLiveStore.getState();
     live.setStatus(eventoId, 'conectando');
     let reopen: ReturnType<typeof setTimeout> | undefined;
+    let rankingTimer: ReturnType<typeof setTimeout> | undefined;
+    const refreshRanking = () => {
+      clearTimeout(rankingTimer);
+      rankingTimer = setTimeout(
+        () => void queryClient.invalidateQueries({ queryKey: photoKeys.adminRanking(eventoId) }),
+        RANKING_REFRESH_MS,
+      );
+    };
     const refreshSummary = () =>
       void queryClient.invalidateQueries({ queryKey: photoKeys.adminSummary(eventoId) });
 
@@ -45,6 +55,7 @@ export function useModerationStream(
         const enteredTop = patchAdminLists(queryClient, eventoId, change);
         if (enteredTop !== null && !store.atTop) store.addPending(eventoId, enteredTop);
         refreshSummary();
+        refreshRanking();
       },
       onReset: () => {
         useAlbumLiveStore.getState().clearPending(eventoId);
@@ -60,6 +71,7 @@ export function useModerationStream(
 
     return () => {
       clearTimeout(reopen);
+      clearTimeout(rankingTimer);
       close();
       useAlbumLiveStore.getState().setStatus(eventoId, 'conectando');
       useAlbumLiveStore.getState().clearPending(eventoId);

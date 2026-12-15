@@ -8,6 +8,7 @@ import {
   fotosAdminDataSchema,
   presentacionDataSchema,
   visibilidadDataSchema,
+  rankingDataSchema,
 } from '@/schemas/photos/photos.schema';
 import type {
   AlbumConfig,
@@ -20,6 +21,7 @@ import type {
   PhotoState,
   Presentacion,
   UploadPhotoInput,
+  RankingData,
 } from '@/types/photos/photos.type';
 
 /**
@@ -145,4 +147,18 @@ export async function getAdminPresentation(
     signal,
   });
   return parseApiData(presentacionDataSchema, response);
+}
+
+/** GET /api/eventos/:eventoId/fotos/ranking (Admin): el top 10 por fotos visibles. */
+export async function getPhotoRanking(
+  eventoId: string,
+  signal?: AbortSignal,
+): Promise<RankingData> {
+  const response = await api.get<unknown>(
+    `/eventos/${encodeURIComponent(eventoId)}/fotos/ranking`,
+    {
+      signal,
+    },
+  );
+  return parseApiData(rankingDataSchema, response);
 }

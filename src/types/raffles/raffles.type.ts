@@ -3,12 +3,15 @@ import type { z } from 'zod';
 import type {
   addSlotsBodySchema,
   annulDataSchema,
+  blockModeSchema,
   blockSchema,
   drawBlockSchema,
   drawResultDataSchema,
   drawScreenDataSchema,
   eventWinnerSchema,
   eventWinnersDataSchema,
+  importPrizeErrorSchema,
+  importPrizesBodySchema,
   prizeBodySchema,
   prizeDataSchema,
   prizeFormSchema,
@@ -24,6 +27,8 @@ import type {
   resultsDataSchema,
   resultWinnerSchema,
   slotSchema,
+  splitBodySchema,
+  nextRoundSchema,
   winnerSchema,
 } from '@/schemas/raffles/raffles.schema';
 
@@ -56,3 +61,9 @@ export type BloqueResultado = z.infer<typeof resultBlockSchema>;
 export type ResultadosSorteo = z.infer<typeof resultsDataSchema>;
 export type GanadorEvento = z.infer<typeof eventWinnerSchema>;
 export type GanadoresEvento = z.infer<typeof eventWinnersDataSchema>;
+
+export type ModoBloque = z.infer<typeof blockModeSchema>;
+export type TiradaSiguiente = z.infer<typeof nextRoundSchema>;
+export type DividirBody = z.infer<typeof splitBodySchema>;
+export type ImportarPremiosBody = z.infer<typeof importPrizesBodySchema>;
+export type ImportarPremiosError = z.infer<typeof importPrizeErrorSchema>;

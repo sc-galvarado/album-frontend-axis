@@ -2,15 +2,15 @@ import { ChevronDown, ChevronUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useState, type DragEvent, type ReactNode } from 'react';
 
 import { AddPrizesDialog } from '@/components/sorteos/add-prizes-dialog';
+import { BlockModeSelect } from '@/components/sorteos/block-mode-select';
 import { ConfirmDialog, MoveSlotDialog } from '@/components/sorteos/block-dialogs';
 import { PrizeInventory } from '@/components/sorteos/prize-inventory';
 import { SlotChip, WonChip } from '@/components/sorteos/slot-chip';
 import { SplitBar } from '@/components/sorteos/split-bar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { toastApiError } from '@/features/tanstack-query/query-client';
+import { modeHint } from '@/features/raffles/block-mode';
 import { findSlotBlock } from '@/features/raffles/raffle-detail';
 import { pluralize } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -21,9 +21,10 @@ import {
   useDeleteSlotMutation,
   useMoveSlotMutation,
   useReorderBlocksMutation,
-  useSetOneByOneMutation,
+  useSetBlockModeMutation,
 } from '@/mutation/raffles/raffles.mutation';
-import type { Bloque, Lugar, SorteoDetalle } from '@/types/raffles/raffles.type';
+import { BLOCK_MODE_LABELS } from '@/schemas/raffles/raffles.schema';
+import type { Bloque, Lugar, ModoBloque, SorteoDetalle } from '@/types/raffles/raffles.type';
 
 const POOL = 'pool';
 
@@ -34,18 +35,21 @@ const BLOCK_BADGE = {
   'en-curso': 'border-brand bg-transparent text-brand',
 } as const;
 
-/** Un bloque 1 a 1 con ganadores y lugares sin ganador: bloqueado como uno sorteado. */
+/** Un bloque 1 a 1 o 5 a 5 con ganadores y lugares sin ganador: bloqueado como uno sorteado. */
 function isPartial(block: Bloque): boolean {
-  return block.unoAUno && block.estado === 'pendiente' && block.ganadores.length > 0;
+  return block.modo !== 'completo' && block.estado === 'pendiente' && block.ganadores.length > 0;
 }
 
-/** Con ganadores (sorteado o a medias) no se mueven lugares ni se cambia el switch. */
+/** Con ganadores (sorteado o a medias) no se mueven lugares ni se cambia el modo. */
 function hasWinners(block: Bloque): boolean {
   return block.estado === 'sorteado' || block.ganadores.length > 0;
 }
 
-/** El switch "Sorteo 1 a 1" de un bloque: se cambia mientras el bloque no tiene ganadores. */
-function OneByOneSwitch({
+/**
+ * El selector de modo de un bloque (Completo · 1 a 1 · 5 a 5): se cambia mientras el bloque no tiene
+ * ganadores y el sorteo no está cerrado. Debajo explica el modo o por qué no se puede cambiar.
+ */
+function BlockModeField({
   block,
   closed,
   pending,
@@ -54,33 +58,31 @@ function OneByOneSwitch({
   block: Bloque;
   closed: boolean;
   pending: boolean;
-  onChange: (checked: boolean) => void;
+  onChange: (modo: ModoBloque) => void;
 }) {
   const started = hasWinners(block);
   const reason = closed
     ? 'El sorteo está cerrado: volvé a abrirlo para cambiarlo.'
     : started
       ? 'El bloque ya empezó a sortearse. Volvé a sortearlo para cambiarlo.'
-      : 'Cada tirada saca un premio, con el rodillo de dígitos.';
-  const inputId = `uno-a-uno-${block.id}`;
+      : modeHint(block.modo, block.lugares.length);
+  const inputId = `modo-${block.id}`;
   return (
-    <div className="mt-3 flex items-start gap-3">
-      <Switch
-        id={inputId}
-        checked={block.unoAUno}
+    <div className="mt-3 flex flex-col gap-1.5" data-testid="block-mode-field">
+      <span id={`${inputId}-label`} className="text-sm font-semibold">
+        Cómo se sortea
+      </span>
+      <BlockModeSelect
+        value={block.modo}
         disabled={closed || started || pending}
-        onCheckedChange={onChange}
-        aria-describedby={`${inputId}-hint`}
-        data-testid="one-by-one-switch"
+        onChange={onChange}
+        label={`Cómo se sortea el bloque ${block.numero}`}
+        describedBy={`${inputId}-hint`}
+        testId="block-mode"
       />
-      <div className="flex min-h-11 flex-col justify-center">
-        <Label htmlFor={inputId} className="text-sm font-semibold">
-          Sorteo 1 a 1
-        </Label>
-        <p id={`${inputId}-hint`} className="text-xs text-muted-foreground">
-          {reason}
-        </p>
-      </div>
+      <p id={`${inputId}-hint`} className="text-xs text-muted-foreground">
+        {reason}
+      </p>
     </div>
   );
 }
@@ -135,7 +137,7 @@ export function BlocksWorkspace({
   const deleteBlock = useDeleteBlockMutation(raffleId);
   const reorder = useReorderBlocksMutation(raffleId);
   const annul = useAnnulBlockMutation(raffleId);
-  const oneByOne = useSetOneByOneMutation(raffleId);
+  const setMode = useSetBlockModeMutation(raffleId);
 
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -152,6 +154,13 @@ export function BlocksWorkspace({
   const nameOf = (slot: Lugar) => names.get(slot.premioId) ?? 'Premio';
   // Los bloques que se pueden reordenar: pendientes y sin ganadores (uno a medias queda donde está).
   const pending = detail.bloques.filter((block) => !hasWinners(block));
+
+  // Los lugares que dividir reparte: todos menos los de un bloque con ganadores.
+  const placesToSplit =
+    detail.resumen.lugares -
+    detail.bloques
+      .filter((block) => hasWinners(block))
+      .reduce((sum, block) => sum + block.lugares.length, 0);
 
   const moveTo = (slotId: string, target: string | null) => {
     if (findSlotBlock(detail, slotId) === target) return;
@@ -233,7 +242,12 @@ export function BlocksWorkspace({
 
   return (
     <div className="flex flex-col gap-6">
-      <SplitBar raffleId={raffleId} pendingBlocks={pending.length} disabled={readOnly} />
+      <SplitBar
+        raffleId={raffleId}
+        pendingBlocks={pending.length}
+        places={placesToSplit}
+        disabled={readOnly}
+      />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
@@ -284,12 +298,12 @@ export function BlocksWorkspace({
                       {pluralize(block.lugares.length, 'premio', 'premios')}
                     </span>
                     <BlockBadge block={block} />
-                    {block.unoAUno && (
+                    {block.modo !== 'completo' && (
                       <span
-                        data-testid="block-one-by-one-mark"
+                        data-testid="block-mode-mark"
                         className="inline-flex items-center rounded-full border border-brand px-2.5 py-0.5 text-xs font-bold text-brand"
                       >
-                        1 a 1
+                        {BLOCK_MODE_LABELS[block.modo]}
                       </span>
                     )}
                     {!readOnly && drawn && (
@@ -416,18 +430,15 @@ export function BlocksWorkspace({
                         <Plus /> Agregar premios
                       </Button>
                     )}
-                    <OneByOneSwitch
+                    <BlockModeField
                       block={block}
                       closed={readOnly}
-                      pending={oneByOne.isPending}
-                      onChange={(checked) =>
-                        oneByOne.mutate(
-                          { blockId: block.id, unoAUno: checked },
-                          { onError: toastApiError },
-                        )
+                      pending={setMode.isPending}
+                      onChange={(modo) =>
+                        setMode.mutate({ blockId: block.id, modo }, { onError: toastApiError })
                       }
                     />
-                    {!drawn && !block.unoAUno && block.lugares.length > elegibles && (
+                    {!drawn && block.modo === 'completo' && block.lugares.length > elegibles && (
                       <p
                         data-testid="block-warning"
                         className="mt-2 rounded-md border border-primary bg-primary/20 px-3 py-2 text-sm font-medium text-primary-foreground"

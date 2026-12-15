@@ -2,7 +2,27 @@ import {
   MAX_IMPORT_FILE_BYTES,
   MAX_IMPORT_ROWS,
 } from '@/schemas/participants/event-participants.schema';
+import {
+  cellToText,
+  FILE_TOO_BIG_MESSAGE,
+  findHeaderColumns,
+  HEADER_SEARCH_ROWS,
+  isEmptyCell,
+  normalizeHeader,
+  SheetFileError,
+  UNREADABLE_FILE_MESSAGE,
+  type SheetCell,
+} from '@/lib/sheet-file';
 import type { ImportAviso, ImportFila } from '@/types/participants/event-participants.type';
+
+// Lo común con la lectura de premios vive en `sheet-file.ts`; se re-exporta para no cambiar quién importa qué.
+export {
+  FILE_TOO_BIG_MESSAGE,
+  HEADER_SEARCH_ROWS,
+  normalizeHeader,
+  UNREADABLE_FILE_MESSAGE,
+  type SheetCell,
+};
 
 /**
  * Lectura de la lista de participantes que sube el Admin (`.xlsx` o `.csv`), en el navegador.
@@ -13,34 +33,15 @@ import type { ImportAviso, ImportFila } from '@/types/participants/event-partici
 export const MISSING_COLUMNS_MESSAGE =
   'El archivo tiene que tener las columnas Nombre e Identidad.';
 export const UNSUPPORTED_FILE_MESSAGE = 'Elegí un archivo .xlsx o .csv.';
-export const FILE_TOO_BIG_MESSAGE = 'El archivo pesa más de 10 MB.';
 export const NO_ROWS_MESSAGE = 'El archivo no tiene filas con datos.';
 export const TOO_MANY_ROWS_MESSAGE = 'El archivo tiene más de 50.000 filas. Dividilo en partes.';
-export const UNREADABLE_FILE_MESSAGE =
-  'No pudimos leer el archivo. Revisá que sea un .xlsx o un .csv válido.';
 
 /** Error de la lectura del archivo, con el texto que se muestra en el diálogo. */
-export class ParticipantsFileError extends Error {
+export class ParticipantsFileError extends SheetFileError {
   constructor(message: string) {
     super(message);
     this.name = 'ParticipantsFileError';
   }
-}
-
-/** Celda de una planilla: lo que entregan `read-excel-file` y `papaparse`. */
-export type SheetCell = string | number | boolean | Date | null | undefined;
-
-/** Encabezado sin mayúsculas, tildes ni espacios (`" Identidad "` → `identidad`). */
-export function normalizeHeader(value: SheetCell): string {
-  return String(value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, '')
-    .toLowerCase();
-}
-
-function isEmptyCell(value: SheetCell): boolean {
-  return value === null || value === undefined || String(value).trim() === '';
 }
 
 /**
@@ -52,31 +53,17 @@ function numberToIdentidad(value: number): string {
   return BigInt(Math.trunc(value)).toString();
 }
 
-function cellToText(value: SheetCell): string {
-  if (value === null || value === undefined) return '';
-  if (value instanceof Date) return value.toISOString();
-  return String(value).trim();
-}
-
-/** Cuántas filas de arriba se miran buscando el encabezado. */
-export const HEADER_SEARCH_ROWS = 20;
-
-/**
- * El encabezado es la primera fila, entre las primeras 20, que tiene las columnas Nombre e Identidad
- * (no importa lo que haya arriba: filas vacías o títulos).
- */
+/** El encabezado de participantes: las columnas Nombre e Identidad. */
 function findHeader(
   rows: readonly (readonly SheetCell[])[],
 ): { headerIndex: number; nameColumn: number; identidadColumn: number } | null {
-  const limit = Math.min(rows.length, HEADER_SEARCH_ROWS);
-  for (let headerIndex = 0; headerIndex < limit; headerIndex += 1) {
-    const header = rows[headerIndex] ?? [];
-    const nameColumn = header.findIndex((cell) => normalizeHeader(cell) === 'nombre');
-    const identidadColumn = header.findIndex((cell) => normalizeHeader(cell) === 'identidad');
-    if (nameColumn >= 0 && identidadColumn >= 0)
-      return { headerIndex, nameColumn, identidadColumn };
-  }
-  return null;
+  const found = findHeaderColumns(rows, ['nombre', 'identidad'] as const);
+  if (!found) return null;
+  return {
+    headerIndex: found.headerIndex,
+    nameColumn: found.columns.nombre,
+    identidadColumn: found.columns.identidad,
+  };
 }
 
 /**
