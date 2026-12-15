@@ -11,6 +11,7 @@ import {
   type MockSlot,
   type MockRaffle,
 } from '@/mocks/handlers/raffles.validators';
+import { addSlotsBodySchema } from '@/schemas/raffles/raffles.schema';
 import type { Premio, Sorteo } from '@/types/raffles/raffles.type';
 
 /**
@@ -742,6 +743,80 @@ export const moveSlotHandler = http.put(
   },
 );
 
+/** `POST /api/bloques/:id/lugares` (feature 5, fase 4): varios premios de una vez, todo o nada. */
+export const addSlotsHandler = http.post(
+  '/api/bloques/:bloqueId/lugares',
+  async ({ params, request }) => {
+    if (!sessionOpen) return unauthorized();
+    const block = blocks.find((item) => item.id === String(params.bloqueId));
+    const raffle = block && getMockRaffle(block.raffleId);
+    if (!block || !raffle) {
+      return HttpResponse.json(
+        {
+          message: 'Puede que lo hayan eliminado. Actualizá la lista.',
+          data: null,
+          title: 'Bloque no encontrado',
+          success: false,
+          statusCode: 404,
+        },
+        { status: 404, headers },
+      );
+    }
+    const body = (await request.json().catch(() => ({}))) as { premios?: unknown };
+    blockRequests.push({ route: 'lugares', body });
+    const parsed = addSlotsBodySchema.safeParse(body);
+    if (!parsed.success) return invalid('premios', 'Mandá los premios y sus cantidades.');
+    if (raffle.estado === 'cerrado') return closed();
+    if (block.estado === 'sorteado')
+      return conflict(
+        'El bloque ya se sorteó',
+        'Los lugares de un bloque sorteado no se pueden cambiar.',
+      );
+    if (winners.some((item) => item.blockId === block.id))
+      return conflict('El bloque ya empezó a sortearse', 'El bloque ya empezó a sortearse.');
+    const wanted = parsed.data.premios;
+    for (const item of wanted) {
+      if (!prizes.some((prize) => prize.id === item.premioId && prize.raffleId === raffle.id)) {
+        return HttpResponse.json(
+          {
+            message: 'Puede que lo hayan eliminado. Actualizá la lista.',
+            data: null,
+            title: 'Premio no encontrado',
+            success: false,
+            statusCode: 404,
+          },
+          { status: 404, headers },
+        );
+      }
+    }
+    for (const item of wanted) {
+      const free = slots.filter(
+        (slot) => slot.prizeId === item.premioId && slot.blockId === null,
+      ).length;
+      if (item.cantidad > free) {
+        const name = prizes.find((prize) => prize.id === item.premioId)?.nombre ?? 'Premio';
+        return conflict('No alcanzan los premios', `De "${name}" quedan ${free} sin asignar.`);
+      }
+    }
+    let total = 0;
+    for (const item of wanted) {
+      let left = item.cantidad;
+      for (const slot of slots) {
+        if (left > 0 && slot.prizeId === item.premioId && slot.blockId === null) {
+          slot.blockId = block.id;
+          left -= 1;
+          total += 1;
+        }
+      }
+    }
+    return detailOk(
+      raffle,
+      'Premios agregados',
+      `Agregamos ${total} ${total === 1 ? 'premio' : 'premios'} al bloque.`,
+    );
+  },
+);
+
 export const deleteSlotHandler = http.delete('/api/lugares/:lugarId', ({ params }) => {
   if (!sessionOpen) return unauthorized();
   const slot = slots.find((item) => item.id === String(params.lugarId));
@@ -1294,6 +1369,7 @@ export const rafflesHandlers = [
   deleteBlockHandler,
   reorderBlocksHandler,
   moveSlotHandler,
+  addSlotsHandler,
   deleteSlotHandler,
   listRafflesHandler,
   createRaffleHandler,

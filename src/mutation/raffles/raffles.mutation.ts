@@ -11,6 +11,7 @@ import {
   deleteBlock,
   deletePrizePhoto,
   deleteRaffle,
+  addBlockSlots,
   annulBlock,
   deleteSlot,
   drawBlock,
@@ -25,6 +26,7 @@ import {
   uploadPrizePhoto,
 } from '@/services/raffles/raffles.service';
 import type {
+  AgregarLugaresBody,
   Premio,
   PremioBody,
   Sorteo,
@@ -234,6 +236,24 @@ export function useDeleteBlockMutation(raffleId: string) {
   return useMutation({
     mutationFn: (blockId: string) => deleteBlock(blockId),
     meta: QUIET,
+    onSuccess: (detail) => replaceDetail(queryClient, raffleId, detail),
+    onError: () => refreshDetail(queryClient, raffleId),
+  });
+}
+
+/** Agregar premios a un bloque: responde con el detalle completo. El error lo muestra el diálogo. */
+export function useAddSlotsMutation(raffleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      blockId,
+      premios,
+    }: {
+      blockId: string;
+      premios: AgregarLugaresBody['premios'];
+    }) => addBlockSlots(blockId, { premios }),
+    meta: QUIET,
+    retry: false,
     onSuccess: (detail) => replaceDetail(queryClient, raffleId, detail),
     onError: () => refreshDetail(queryClient, raffleId),
   });

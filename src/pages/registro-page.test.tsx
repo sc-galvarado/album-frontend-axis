@@ -3,27 +3,27 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { registroTooManyAttemptsHandler } from '@/mocks/handlers/participants.handlers';
+import {
+  registroTooManyAttemptsHandler,
+  UNKNOWN_IDENTIDAD,
+} from '@/mocks/handlers/participants.handlers';
 import { server } from '@/mocks/node';
 import { PARTICIPANT_STORAGE_KEY, useParticipantStore } from '@/store/participant.store';
 import { renderApp } from '@/test/render-app';
 
-async function fillAndSubmit(name: string, identidad: string) {
+async function fillAndSubmit(identidad: string) {
   const user = userEvent.setup();
   const identidadInput = await screen.findByLabelText('Número de identidad');
   if (identidad) await user.type(identidadInput, identidad);
-  if (name) await user.type(screen.getByLabelText('Nombre completo'), name);
   await user.click(screen.getByRole('button', { name: 'Registrarse' }));
   return user;
 }
 
 describe('/ sin registro: formulario', () => {
-  it('muestra el logo, identidad y nombre (en ese orden), el aviso de privacidad y "Registrarse"', async () => {
+  it('muestra el logo, un solo campo (identidad), el aviso de privacidad y "Registrarse"', async () => {
     renderApp('/');
     expect(await screen.findByRole('heading', { level: 1, name: 'Registro' })).toBeInTheDocument();
-    expect(
-      screen.getByText('Ingresá tu identidad y tu nombre para entrar a los álbumes.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Ingresá tu identidad para entrar a los álbumes.')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'UNO' })).toHaveAttribute(
       'src',
       '/images/registro/logo-uno-icono.jpg',
@@ -32,44 +32,16 @@ describe('/ sin registro: formulario', () => {
     expect(identidad).toHaveAttribute('inputmode', 'text');
     expect(identidad).toHaveAttribute('autocomplete', 'off');
     expect(identidad).toHaveAttribute('maxlength', '30');
-    const nombre = screen.getByLabelText('Nombre completo');
-    expect(nombre).toHaveAttribute('autocomplete', 'name');
-    // Primero la identidad y después el nombre, como en el diseño.
-    expect(screen.getAllByRole('textbox')).toEqual([identidad, nombre]);
+    expect(screen.getAllByRole('textbox')).toEqual([identidad]);
+    expect(screen.queryByLabelText('Nombre completo')).not.toBeInTheDocument();
     // 16 px: con menos, iOS hace zoom al enfocar.
     expect(identidad).toHaveClass('text-base');
-    expect(nombre).toHaveClass('text-base');
     expect(
       screen.getByText(
         'Las fotos que compartas serán visibles para los asistentes de los eventos.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Registrarse' })).toBeEnabled();
-  });
-
-  it('el nombre deja solo letras (con tildes, ñ y ü) y espacios', async () => {
-    renderApp('/');
-    const user = userEvent.setup();
-    const nombre = await screen.findByLabelText('Nombre completo');
-    await user.type(nombre, 'Ana2 Pé$rez Ñúñez 3Güell!');
-    expect(nombre).toHaveValue('Ana Pérez Ñúñez Güell');
-    await user.clear(nombre);
-    await user.click(nombre);
-    await user.paste('José 123 López_');
-    expect(nombre).toHaveValue('José  López');
-  });
-
-  it('una sola palabra pide nombre y apellido, sin llamar a la API', async () => {
-    let calls = 0;
-    server.events.on('request:start', ({ request }) => {
-      if (request.url.endsWith('/api/participantes/registro')) calls += 1;
-    });
-    renderApp('/');
-    await fillAndSubmit('Ana', '0801199704643');
-    expect(await screen.findByText('Escribí tu nombre y apellido.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Nombre completo')).toHaveAttribute('aria-invalid', 'true');
-    expect(calls).toBe(0);
-    server.events.removeAllListeners();
   });
 
   it('es texto libre: no agrega ni mueve guiones mientras se escribe', async () => {
@@ -100,14 +72,13 @@ describe('/ sin registro: formulario', () => {
     expect(identidad).toHaveValue('1'.repeat(30));
   });
 
-  it('valida los campos sin llamar a la API', async () => {
+  it('valida la identidad sin llamar a la API', async () => {
     let calls = 0;
     server.events.on('request:start', ({ request }) => {
       if (request.url.endsWith('/api/participantes/registro')) calls += 1;
     });
     renderApp('/');
-    await fillAndSubmit('', '');
-    expect(await screen.findByText('Escribí tu nombre.')).toBeInTheDocument();
+    await fillAndSubmit('');
     expect(screen.getByText('Escribí una identidad válida.')).toBeInTheDocument();
     expect(screen.getByLabelText('Número de identidad')).toHaveAttribute('aria-invalid', 'true');
     expect(calls).toBe(0);
@@ -130,7 +101,7 @@ describe('/ sin registro: formulario', () => {
       ),
     );
     renderApp('/');
-    await fillAndSubmit('Ana Torres', '0801199704643');
+    await fillAndSubmit('0801199704643');
     expect(await screen.findByText('Identidad rechazada por el servidor.')).toBeInTheDocument();
     expect(screen.getByLabelText('Número de identidad')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.queryByText('Datos inválidos')).not.toBeInTheDocument();
@@ -139,7 +110,7 @@ describe('/ sin registro: formulario', () => {
   it('un 429 muestra la alerta con title y message', async () => {
     server.use(registroTooManyAttemptsHandler);
     renderApp('/');
-    await fillAndSubmit('Ana Torres', '0801199704643');
+    await fillAndSubmit('0801199704643');
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Demasiados intentos');
     expect(alert).toHaveTextContent('Esperá un minuto y volvé a probar.');
@@ -148,7 +119,7 @@ describe('/ sin registro: formulario', () => {
   it('sin conexión muestra la alerta "Sin conexión"', async () => {
     server.use(http.post('/api/participantes/registro', () => HttpResponse.error()));
     renderApp('/');
-    await fillAndSubmit('Ana Torres', '0801199704643');
+    await fillAndSubmit('0801199704643');
     expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión');
     expect(useParticipantStore.getState().token).toBeNull();
   });
@@ -165,7 +136,7 @@ describe('/ sin registro: formulario', () => {
       }),
     );
     renderApp('/');
-    await fillAndSubmit('Ana Torres', '0801199704643');
+    await fillAndSubmit('0801199704643');
     expect(await screen.findByRole('button', { name: 'Registrando…' })).toBeDisabled();
     release();
     expect(await screen.findByRole('button', { name: 'Registrarse' })).toBeEnabled();
@@ -174,7 +145,7 @@ describe('/ sin registro: formulario', () => {
   it('con éxito guarda el registro y se queda en / mostrando el listado', async () => {
     const { router } = renderApp('/');
     const background = await screen.findByTestId('sky-background');
-    await fillAndSubmit('  Ana Torres ', '0802199900001');
+    await fillAndSubmit('0802199900001');
     expect(await screen.findByRole('heading', { level: 1, name: 'Álbumes' })).toBeInTheDocument();
     // El fondo es el mismo (no se vuelve a montar ni a animar): solo cambia la tarjeta.
     expect(screen.getByTestId('sky-background')).toBe(background);
@@ -189,17 +160,36 @@ describe('/ sin registro: formulario', () => {
     expect(router.state.location.href).not.toContain(token);
   });
 
-  it('con una identidad ya registrada muestra el nombre guardado, no el escrito', async () => {
+  it('manda solo la identidad, sin nombre, y muestra el nombre de la lista', async () => {
+    let body: unknown;
+    server.events.on('request:start', async ({ request }) => {
+      if (request.url.endsWith('/api/participantes/registro')) body = await request.clone().json();
+    });
     renderApp('/');
-    await fillAndSubmit('Otra Persona', '0801199704643');
+    await fillAndSubmit('0801199704643');
     expect(await screen.findByText('Hola, María')).toBeInTheDocument();
+    expect(body).toEqual({ identidad: '0801199704643' });
     expect(useParticipantStore.getState().participante?.name).toBe('María López');
+    server.events.removeAllListeners();
+  });
+
+  it('una identidad que no existe (404) muestra el mensaje debajo del campo y la deja escrita', async () => {
+    renderApp('/');
+    await fillAndSubmit(UNKNOWN_IDENTIDAD);
+    expect(
+      await screen.findByText('No encontramos tu identidad. Pedile al organizador que te agregue.'),
+    ).toBeInTheDocument();
+    const identidad = screen.getByLabelText('Número de identidad');
+    expect(identidad).toHaveAttribute('aria-invalid', 'true');
+    expect(identidad).toHaveValue(UNKNOWN_IDENTIDAD);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(useParticipantStore.getState().token).toBeNull();
   });
 
   it('con éxito vuelve al redirect de la URL (página del evento)', async () => {
     const { router } = renderApp('/?redirect=%2Fevento%2Ffiesta-de-fin-de-ano');
     // María López está en la lista de ese evento: entra a su álbum (el registro no cambia).
-    await fillAndSubmit('María López', '0801199704643');
+    await fillAndSubmit('0801199704643');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Fiesta de fin de año' }),
     ).toBeInTheDocument();
@@ -208,14 +198,14 @@ describe('/ sin registro: formulario', () => {
 
   it('ignora el redirect a la ruta vieja /e/… y se queda en /', async () => {
     const { router } = renderApp('/?redirect=%2Fe%2Fdemo%2Falbum');
-    await fillAndSubmit('Ana Torres', '0802199900001');
+    await fillAndSubmit('0802199900001');
     expect(await screen.findByText('Hola, Ana')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
   });
 
   it('ignora un redirect externo y se queda en / con el listado', async () => {
     const { router } = renderApp('/?redirect=https%3A%2F%2Fotro.sitio%2Fevento%2Fdemo');
-    await fillAndSubmit('Ana Torres', '0802199900001');
+    await fillAndSubmit('0802199900001');
     expect(await screen.findByRole('heading', { level: 1, name: 'Álbumes' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expect(router.state.location.href).not.toContain('otro.sitio');

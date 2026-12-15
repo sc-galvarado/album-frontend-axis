@@ -120,7 +120,6 @@ describe('403 No estás en la lista', () => {
       await screen.findByRole('button', { name: '¿No sos vos? Cambiar de persona' }),
     );
     await user.type(await screen.findByLabelText('Número de identidad'), '0801199704643');
-    await user.type(screen.getByLabelText('Nombre completo'), 'María López');
     await user.click(screen.getByRole('button', { name: 'Registrarse' }));
     expect(await screen.findByRole('link', { name: 'Boleto #012' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/evento/${TODAY_EVENT_SLUG}/album`);

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { ArrowRight, CircleAlert, IdCard, Info, User, type LucideIcon } from 'lucide-react';
+import { ArrowRight, CircleAlert, IdCard, Info, type LucideIcon } from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 
@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/form';
 import { getApiErrorInfo } from '@/features/axios/helpers/api-error.helper';
 import { applyValidationErrors } from '@/features/axios/helpers/apply-validation-errors.helper';
-import { filterIdentidad, filterName, IDENTIDAD_MAX_LENGTH } from '@/lib/identidad';
+import { filterIdentidad, IDENTIDAD_MAX_LENGTH } from '@/lib/identidad';
 import { resolveParticipantRedirect } from '@/lib/participant-redirect';
 import { cn } from '@/lib/utils';
 import { useRegisterMutation } from '@/mutation/participants/register.mutation';
@@ -56,7 +56,7 @@ function FloatingLabel({ icon: Icon, children }: { icon: LucideIcon; children: R
 }
 
 /**
- * `/` sin registro en el teléfono: identidad (texto libre) y nombre completo en
+ * `/` sin registro en el teléfono: identidad (texto libre) en
  * una tarjeta de vidrio sobre la foto de la estación (el fondo lo pone `SkyLayout`, en la ruta).
  */
 export function RegistroPage() {
@@ -67,7 +67,7 @@ export function RegistroPage() {
 
   const form = useForm<RegistroFormValues, unknown, RegistroBody>({
     resolver: zodResolver(registroFormSchema),
-    defaultValues: { name: '', identidad: '' },
+    defaultValues: { identidad: '' },
   });
 
   const onSubmit = async (values: RegistroBody) => {
@@ -77,7 +77,12 @@ export function RegistroPage() {
     } catch (error) {
       // 400: cada error a su campo. 429, sin conexión y el resto: alerta en el formulario.
       if (applyValidationErrors(error, form.setError)) return;
-      const { title, message } = getApiErrorInfo(error);
+      const { title, message, status } = getApiErrorInfo(error);
+      // 404: la identidad no está en el sistema. El mensaje va bajo el campo, que queda como estaba.
+      if (status === 404) {
+        form.setError('identidad', { type: 'server', message });
+        return;
+      }
       setAlert({ title, message });
       return;
     }
@@ -98,7 +103,7 @@ export function RegistroPage() {
           Registro
         </h1>
         <p className="anim-item mt-2 text-sm leading-relaxed text-white/85" style={itemOrder(1)}>
-          Ingresá tu identidad y tu nombre para entrar a los álbumes.
+          Ingresá tu identidad para entrar a los álbumes.
         </p>
       </div>
 
@@ -142,35 +147,13 @@ export function RegistroPage() {
             )}
           />
 
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem className="anim-item relative z-0 gap-1" style={itemOrder(3)}>
-                <FormControl>
-                  <input
-                    {...field}
-                    type="text"
-                    onChange={(event) => field.onChange(filterName(event.target.value))}
-                    autoComplete="name"
-                    autoCapitalize="words"
-                    placeholder=" "
-                    className={inputClassName}
-                  />
-                </FormControl>
-                <FloatingLabel icon={User}>Nombre completo</FloatingLabel>
-                <FormMessage className={messageClassName} />
-              </FormItem>
-            )}
-          />
-
           <Button
             type="submit"
             variant="secondary"
             size="lg"
             disabled={isPending}
             className="anim-item group w-full"
-            style={itemOrder(4)}
+            style={itemOrder(3)}
           >
             {isPending ? 'Registrando…' : 'Registrarse'}
             {!isPending && (
@@ -185,7 +168,7 @@ export function RegistroPage() {
 
       <p
         className="anim-item flex items-start justify-center gap-2 text-center text-xs leading-snug text-white/85"
-        style={itemOrder(5)}
+        style={itemOrder(4)}
       >
         <Info aria-hidden="true" className="mt-px size-4 shrink-0" />
         Las fotos que compartas serán visibles para los asistentes de los eventos.

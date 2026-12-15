@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useState, type DragEvent, type ReactNode } from 'react';
 
+import { AddPrizesDialog } from '@/components/sorteos/add-prizes-dialog';
 import { ConfirmDialog, MoveSlotDialog } from '@/components/sorteos/block-dialogs';
 import { PrizeInventory } from '@/components/sorteos/prize-inventory';
 import { SlotChip, WonChip } from '@/components/sorteos/slot-chip';
@@ -142,6 +143,7 @@ export function BlocksWorkspace({
   const [deletingSlot, setDeletingSlot] = useState<string | null>(null);
   const [deletingBlock, setDeletingBlock] = useState<Bloque | null>(null);
   const [annulling, setAnnulling] = useState<Bloque | null>(null);
+  const [addingTo, setAddingTo] = useState<string | null>(null);
   // Volver a sortear un bloque solo se puede con el sorteo abierto.
   const canAnnul = detail.sorteo.estado === 'abierto';
 
@@ -247,7 +249,7 @@ export function BlocksWorkspace({
             )}
           >
             <h2 className="mb-2 text-xs font-bold tracking-widest text-brand uppercase">
-              Sin asignar · tocá un premio para moverlo
+              Sin asignar · usá "Agregar premios" en un bloque
             </h2>
             <div className="flex flex-wrap gap-1.5">{leftover}</div>
           </div>
@@ -403,6 +405,17 @@ export function BlocksWorkspace({
                         por sortear.
                       </p>
                     )}
+                    {!readOnly && !drawn && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-3 min-h-11 w-full border-brand text-brand sm:w-auto"
+                        data-testid="add-prizes-button"
+                        onClick={() => setAddingTo(block.id)}
+                      >
+                        <Plus /> Agregar premios
+                      </Button>
+                    )}
                     <OneByOneSwitch
                       block={block}
                       closed={readOnly}
@@ -445,6 +458,11 @@ export function BlocksWorkspace({
         </ul>
       </div>
 
+      <AddPrizesDialog
+        detail={detail}
+        block={detail.bloques.find((block) => block.id === addingTo) ?? null}
+        onClose={() => setAddingTo(null)}
+      />
       <MoveSlotDialog
         premio={movingSlot ? nameOf(movingSlot) : null}
         currentBlockId={moving ? (findSlotBlock(detail, moving) ?? null) : null}

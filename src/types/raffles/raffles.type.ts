@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 
 import type {
+  addSlotsBodySchema,
   annulDataSchema,
   blockSchema,
   drawBlockSchema,
@@ -26,6 +27,7 @@ import type {
   winnerSchema,
 } from '@/schemas/raffles/raffles.schema';
 
+export type AgregarLugaresBody = z.infer<typeof addSlotsBodySchema>;
 export type Sorteo = z.infer<typeof raffleSchema>;
 export type SorteoEstado = z.infer<typeof raffleStateSchema>;
 export type SorteosData = z.infer<typeof rafflesDataSchema>;

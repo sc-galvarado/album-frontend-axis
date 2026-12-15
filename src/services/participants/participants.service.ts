@@ -41,7 +41,7 @@ import type {
 } from '@/types/participants/participants.type';
 
 /**
- * POST /api/participantes/registro: crea (201) o reutiliza (200) el contacto por su identidad
+ * POST /api/participantes/registro: 200 con el contacto de la lista por su identidad (404 si no existe)
  * y devuelve el token del dispositivo.
  */
 export async function register(body: RegistroBody): Promise<RegistroData> {

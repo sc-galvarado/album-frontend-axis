@@ -160,7 +160,6 @@ describe('/ con registro: listado de álbumes', () => {
       await screen.findByRole('button', { name: '¿No sos vos? Cambiar de persona' }),
     );
     await user.type(await screen.findByLabelText('Número de identidad'), '0802199900001');
-    await user.type(screen.getByLabelText('Nombre completo'), 'Ana Torres');
     await user.click(screen.getByRole('button', { name: 'Registrarse' }));
     expect(await screen.findByText('Hola, Ana')).toBeInTheDocument();
     await waitFor(() =>

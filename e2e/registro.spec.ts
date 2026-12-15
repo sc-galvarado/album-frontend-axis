@@ -1,11 +1,17 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
+import {
+  addParticipantByApi,
+  createEventByApi,
+  deleteEventWithParticipants,
+} from './helpers/cleanup';
+
 /**
  * Registro del invitado en `/` contra la API real (backend en localhost:3000, ver README).
  * Cada prueba usa una identidad aleatoria válida (una persona nueva por corrida). Las personas ya no
  * tienen un endpoint para borrarlas: las de prueba (aleatorias) quedan en la base de desarrollo.
  *
- * Cada corrida (dos proyectos) hace 4 registros: el backend da 429 con más de 20 por minuto
+ * Cada corrida (dos proyectos) hace varios registros: el backend da 429 con más de 20 por minuto
  * por IP, así que no la repitas más de cuatro veces por minuto.
  */
 
@@ -16,9 +22,17 @@ function randomIdentidad(): string {
   return digits;
 }
 
-async function register(page: Page, name: string, identidad: string): Promise<void> {
+/** Palabra de 8 letras al azar (los nombres de persona no llevan números). */
+function randomWord(): string {
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
+  let word = '';
+  for (let index = 0; index < 8; index += 1) word += letters[Math.floor(Math.random() * 26)];
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/** El registro pide solo la identidad: la persona tiene que estar cargada por el Admin (nombre incluido). */
+async function register(page: Page, identidad: string): Promise<void> {
   await page.getByLabel('Número de identidad', { exact: true }).fill(identidad);
-  await page.getByLabel('Nombre completo', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Registrarse' }).click();
 }
 
@@ -34,7 +48,7 @@ test('diseño de la pantalla de registro (captura en móvil y escritorio)', asyn
   await expect(page.getByRole('heading', { level: 1, name: 'Registro' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'UNO' })).toBeVisible();
   await expect(page.getByLabel('Número de identidad', { exact: true })).toBeEditable();
-  await expect(page.getByLabel('Nombre completo', { exact: true })).toBeEditable();
+  await expect(page.getByLabel('Nombre completo', { exact: true })).toHaveCount(0);
 
   // Al terminar la animación de entrada (la más larga, ~1.6 s), la captura.
   await page.waitForTimeout(2000);
@@ -57,37 +71,36 @@ test('registro en /: formulario, error, entrar, listado y recargar', async ({ pa
     page.getByText('Las fotos que compartas serán visibles para los asistentes de los eventos.'),
   ).toBeVisible();
 
-  // Identidad incompleta y una sola palabra en el nombre: el error junto a cada campo.
-  await register(page, 'Ana', '---');
+  // Identidad inválida: el error junto al campo.
+  await register(page, '---');
   await expect(page.getByText('Escribí una identidad válida.')).toBeVisible();
-  await expect(page.getByText('Escribí tu nombre y apellido.')).toBeVisible();
 
-  // El nombre deja solo letras y espacios.
-  const nombre = page.getByLabel('Nombre completo', { exact: true });
-  await nombre.fill('');
-  await nombre.pressSequentially('Ana2 Prueba!');
-  await expect(nombre).toHaveValue('Ana Prueba');
-
-  // La máscara pone los guiones; registrarse muestra el listado con el nombre.
-  const identidad = randomIdentidad();
-  await page.getByLabel('Número de identidad', { exact: true }).fill(identidad);
-  await expect(page.getByLabel('Número de identidad', { exact: true })).toHaveValue(
-    `${identidad.slice(0, 4)}-${identidad.slice(4, 8)}-${identidad.slice(8)}`,
-  );
+  // Una identidad que no existe en el sistema: el aviso del backend debajo del campo.
+  await page.getByLabel('Número de identidad', { exact: true }).fill(randomIdentidad());
   await page.getByRole('button', { name: 'Registrarse' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Álbumes' })).toBeVisible();
-  await expect(page.getByText('Hola, Ana')).toBeVisible();
   await expect(
-    page.getByText(
-      'Todavía no estás en ningún evento. Cuando el organizador te agregue a uno, aparece acá.',
-    ),
+    page.getByText('No encontramos tu identidad. Pedile al organizador que te agregue.'),
   ).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
 
-  // Recargar mantiene el registro (localStorage + GET /api/participantes/me).
-  await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Álbumes' })).toBeVisible();
-  await expect(page.getByText('Hola, Ana')).toBeVisible();
+  // Con una identidad cargada por el Admin entra con el nombre de la lista.
+  const identidad = randomIdentidad();
+  const first = `Ana${randomWord()}`;
+  const evento = await createEventByApi(`Evento registro ${randomWord()}`, '2031-04-14');
+  try {
+    await addParticipantByApi(evento.id, `${first} Prueba`, identidad);
+    await page.getByLabel('Número de identidad', { exact: true }).fill(identidad);
+    await page.getByRole('button', { name: 'Registrarse' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Álbumes' })).toBeVisible();
+    await expect(page.getByText(`Hola, ${first}`)).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+
+    // Recargar mantiene el registro (localStorage + GET /api/participantes/me).
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'Álbumes' })).toBeVisible();
+    await expect(page.getByText(`Hola, ${first}`)).toBeVisible();
+  } finally {
+    await deleteEventWithParticipants(evento.id);
+  }
 });
 
 test('una página del evento sin registro lleva a / y, al registrarse, vuelve', async ({ page }) => {
@@ -98,9 +111,15 @@ test('una página del evento sin registro lleva a / y, al registrarse, vuelve', 
   await expect(page.getByRole('heading', { level: 1, name: 'Registro' })).toBeVisible();
 
   const identidad = randomIdentidad();
-  await register(page, 'Beto Prueba', identidad);
-  await expect(page).toHaveURL(new RegExp(`/evento/${slug}/album$`));
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Este evento ya no está disponible' }),
-  ).toBeVisible();
+  const evento = await createEventByApi(`Evento registro ${randomWord()}`, '2031-04-15');
+  try {
+    await addParticipantByApi(evento.id, `Beto ${randomWord()}`, identidad);
+    await register(page, identidad);
+    await expect(page).toHaveURL(new RegExp(`/evento/${slug}/album$`));
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Este evento ya no está disponible' }),
+    ).toBeVisible();
+  } finally {
+    await deleteEventWithParticipants(evento.id);
+  }
 });

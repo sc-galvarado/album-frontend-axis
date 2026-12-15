@@ -46,9 +46,9 @@ function trackPhotos(page: Page): PhotoRecord[] {
   return records;
 }
 
-async function register(page: Page, name: string, identidad: string): Promise<void> {
+/** El registro pide solo la identidad (la persona ya está cargada por el Admin). */
+async function register(page: Page, identidad: string): Promise<void> {
   await page.getByLabel('Número de identidad', { exact: true }).fill(identidad);
-  await page.getByLabel('Nombre completo', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Registrarse' }).click();
 }
 
@@ -56,11 +56,10 @@ async function register(page: Page, name: string, identidad: string): Promise<vo
 async function openUploadScreen(
   page: Page,
   evento: TestEvent,
-  name: string,
   identidad: string,
 ): Promise<void> {
   await page.goto(`/evento/${evento.slug}`);
-  await register(page, name, identidad);
+  await register(page, identidad);
   await expect(page).toHaveURL(new RegExp(`/evento/${evento.slug}/album$`));
   await page.getByRole('link', { name: 'Subir fotos' }).click();
   await expect(page).toHaveURL(new RegExp(`/evento/${evento.slug}/subir$`));
@@ -81,7 +80,7 @@ test('subir dos fotos, una con descripción: Compartida, toast y miniatura JPEG'
   const records = trackPhotos(page);
   try {
     await addParticipantByApi(evento.id, name, identidad);
-    await openUploadScreen(page, evento, name, identidad);
+    await openUploadScreen(page, evento, identidad);
     await expect(page.getByTestId('upload-count')).toHaveText(/^0 fotos/);
 
     const firstUpload = page.waitForResponse(
@@ -137,7 +136,7 @@ test('sin señal a mitad de la subida: reintenta sola con el mismo ID y no dupli
   const attempts: Array<{ uploadId: string; status: number | null; fotoId: string | null }> = [];
   try {
     await addParticipantByApi(evento.id, name, identidad);
-    await openUploadScreen(page, evento, name, identidad);
+    await openUploadScreen(page, evento, identidad);
 
     // El primer intento llega al servidor (la foto se guarda) pero la red se corta antes de que
     // la respuesta vuelva: el teléfono no sabe si se subió. El segundo pasa normal.

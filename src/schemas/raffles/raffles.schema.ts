@@ -148,6 +148,22 @@ export const blockSchema = z.object({
   ganadores: z.array(winnerSchema),
 });
 
+// --- Agregar premios a un bloque (feature 5, fase 4) -------------------------------------------
+// Copia de la sección "Feature 5, fase 4" de `docs/api/contratos.md`.
+
+/** Body de POST /api/bloques/:bloqueId/lugares */
+export const addSlotsBodySchema = z.object({
+  premios: z
+    .array(
+      z.object({
+        premioId: z.uuid({ message: 'El id del premio no es válido.' }),
+        cantidad: z.number().int().min(1).max(500),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
 // --- Bloques 1 a 1 (feature 5, fase 1) ----------------------------------------------------
 // Copia de la sección "Feature 5, fase 1: bloques 1 a 1" de `docs/api/contratos.md`.
 

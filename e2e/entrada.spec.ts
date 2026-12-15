@@ -40,9 +40,9 @@ function withDashes(digits: string): string {
   return `${digits.slice(0, 4)}-${digits.slice(4, 8)}-${digits.slice(8)}`;
 }
 
-async function register(page: Page, name: string, identidad: string): Promise<void> {
+/** El registro pide solo la identidad (la persona ya está cargada por el Admin). */
+async function register(page: Page, identidad: string): Promise<void> {
   await page.getByLabel('Número de identidad', { exact: true }).fill(identidad);
-  await page.getByLabel('Nombre completo', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Registrarse' }).click();
 }
 
@@ -59,7 +59,7 @@ test('QR: sin registro, el formulario; al registrarse entra al álbum con su bol
     await page.goto(`/evento/${evento.slug}`);
     await expect(page).toHaveURL(new RegExp(`/\\?redirect=%2Fevento%2F${evento.slug}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Registro' })).toBeVisible();
-    await register(page, name, identidad);
+    await register(page, identidad);
 
     // Entra al álbum del evento (la redirección reemplaza la entrada del historial) con el chip.
     await expect(page).toHaveURL(new RegExp(`/evento/${evento.slug}/album$`));
@@ -103,11 +103,14 @@ test('QR: quien no está en la lista ve el aviso y "Cambiar de persona" lleva al
   const strangerIdentidad = randomIdentidad();
   const strangerName = `Carla ${randomWord()}`;
   const evento: TestEvent = await createEventByApi(`Evento entrada ${randomWord()}`, '2031-04-13');
+  // Quien "no está en la lista" existe en el sistema (otro evento) pero no en este.
+  const otro: TestEvent = await createEventByApi(`Evento otro ${randomWord()}`, '2031-04-14');
   try {
     await addParticipantByApi(evento.id, listedName, listedIdentidad);
+    await addParticipantByApi(otro.id, strangerName, strangerIdentidad);
 
     await page.goto(`/evento/${evento.slug}`);
-    await register(page, strangerName, strangerIdentidad);
+    await register(page, strangerIdentidad);
 
     await expect(
       page.getByRole('heading', { level: 1, name: 'No estás en la lista' }),
@@ -124,11 +127,12 @@ test('QR: quien no está en la lista ve el aviso y "Cambiar de persona" lleva al
     await page.getByRole('button', { name: '¿No sos vos? Cambiar de persona' }).click();
     await expect(page).toHaveURL(new RegExp(`/\\?redirect=%2Fevento%2F${evento.slug}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Registro' })).toBeVisible();
-    await register(page, listedName, listedIdentidad);
+    await register(page, listedIdentidad);
     await expect(page).toHaveURL(new RegExp(`/evento/${evento.slug}/album$`));
     await expect(page.getByRole('link', { name: 'Boleto #001' })).toBeVisible();
     expect(await getAttendanceByApi(evento.id, withDashes(listedIdentidad))).toBe('invitado');
   } finally {
     await deleteEventWithParticipants(evento.id);
+    await deleteEventWithParticipants(otro.id);
   }
 });

@@ -8,7 +8,7 @@ import type { EventoParticipante, Participante } from '@/types/participants/part
  * Handlers del registro del invitado, con los ejemplos de
  * `docs/api/contratos.md#fase-4-registro-del-invitado`.
  * Guardan los registros en memoria por identidad (y en `localStorage` en el navegador, para que
- * recargar los mantenga): una identidad nueva responde 201; una ya registrada (de entrada,
+ * recargar los mantenga): una identidad desconocida responde 404 y una conocida 200; una ya registrada (de entrada,
  * `0801-1997-04643` / María López), 200 con el nombre guardado y un token nuevo.
  * `GET /me` responde 200 con un token que emitió el mock y 401 sin token o con uno desconocido.
  * Como el backend, el 21.º intento de registro en un minuto da 429.
@@ -29,6 +29,24 @@ export const existingParticipante: Participante = {
   name: 'María López',
   identidad: '0801-1997-04643',
 };
+
+/** Persona de la lista del Admin que todavía no se registró en ningún teléfono. */
+export const anaTorresParticipante: Participante = {
+  id: '8c3f2e5a-4d6f-4a0b-9c7e-3f4a5b6c7d8e',
+  name: 'Ana Torres',
+  identidad: '0802199900001',
+};
+
+/** Identidad que el mock no conoce (el registro responde 404). */
+export const UNKNOWN_IDENTIDAD = '9999999999999';
+
+export const registroNotFoundBody = {
+  message: 'No encontramos tu identidad. Pedile al organizador que te agregue.',
+  data: null,
+  title: 'Identidad no encontrada',
+  success: false,
+  statusCode: 404,
+} as const;
 
 /** Token del contacto existente: las pruebas lo usan para entrar con un registro guardado. */
 export const EXISTING_PARTICIPANT_TOKEN = 'q3V9mXr2LkT8wZp0Yb4NcHd6Js1Ue7Gf5Ai2Ro9Ql8M';
@@ -81,6 +99,7 @@ function initialRegistry(): MockRegistry {
     participantes: {
       [existingParticipante.identidad]: existingParticipante,
       [emptyListParticipante.identidad]: emptyListParticipante,
+      [anaTorresParticipante.identidad]: anaTorresParticipante,
     },
     tokens: {
       [EXISTING_PARTICIPANT_TOKEN]: existingParticipante.identidad,
@@ -175,11 +194,9 @@ export const registroHandler = http.post('/api/participantes/registro', async ({
   const existing = Object.values(current.participantes).find(
     (item) => key(item.identidad) === key(parsed.data.identidad),
   );
-  const participante: Participante = existing ?? {
-    id: crypto.randomUUID(),
-    name: parsed.data.name,
-    identidad: parsed.data.identidad,
-  };
+  // Solo entra quien está en el sistema: el nombre sale de la lista, no del formulario.
+  if (!existing) return HttpResponse.json(registroNotFoundBody, { status: 404, headers });
+  const participante: Participante = existing;
   const token = newToken();
   saveRegistry({
     participantes: { ...current.participantes, [participante.identidad]: participante },
@@ -188,13 +205,13 @@ export const registroHandler = http.post('/api/participantes/registro', async ({
 
   return HttpResponse.json(
     {
-      statusCode: existing ? 200 : 201,
+      statusCode: 200,
       title: 'Registro listo',
-      message: existing ? 'Recuperamos tu registro.' : 'Te registraste correctamente.',
+      message: 'Te registraste correctamente.',
       success: true,
       data: { participante, token },
     },
-    { status: existing ? 200 : 201, headers },
+    { status: 200, headers },
   );
 });
 

@@ -30,13 +30,13 @@ export const contactNameSchema = z
   .min(2, { message: NAME_MESSAGE })
   .max(100, { message: NAME_MESSAGE });
 
-/** Body de POST /api/participantes/registro */
+/**
+ * Body de POST /api/participantes/registro (feature 5, fase 4): solo la identidad. El nombre sale
+ * de la lista que cargó el Admin.
+ */
 export const registroBodySchema = z.object(
-  {
-    name: contactNameSchema,
-    identidad: identidadSchema,
-  },
-  { message: 'Enviá tu nombre y tu identidad.' },
+  { identidad: identidadSchema },
+  { message: 'Enviá tu identidad.' },
 );
 
 /** El participante registrado (un contacto). `identidad` siempre con guiones. */
@@ -97,15 +97,5 @@ export const registroSearchSchema = z.object({
   redirect: z.string().optional().catch(undefined),
 });
 
-export const NAME_AND_SURNAME_MESSAGE = 'Escribí tu nombre y apellido.';
-
-/**
- * Formulario de registro: el body del contrato más una regla propia de la pantalla, al menos
- * nombre y apellido (dos palabras). El contrato no cambia: el backend sigue aceptando un nombre
- * de 2 a 100 caracteres.
- */
-export const registroFormSchema = registroBodySchema.extend({
-  name: contactNameSchema.refine((name) => name.split(/\s+/).length >= 2, {
-    message: NAME_AND_SURNAME_MESSAGE,
-  }),
-});
+/** Formulario de registro: un solo campo, la identidad. */
+export const registroFormSchema = registroBodySchema;

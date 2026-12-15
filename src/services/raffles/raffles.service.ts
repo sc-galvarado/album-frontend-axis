@@ -12,6 +12,7 @@ import {
   resultsDataSchema,
 } from '@/schemas/raffles/raffles.schema';
 import type {
+  AgregarLugaresBody,
   AnulacionSorteo,
   GanadoresEvento,
   PantallaTombola,
@@ -140,6 +141,15 @@ export async function moveSlot(slotId: string, bloqueId: string | null): Promise
 /** DELETE /api/lugares/:lugarId: solo sin asignar; baja la cantidad del premio. */
 export async function deleteSlot(slotId: string): Promise<SorteoDetalle> {
   const response = await api.delete<unknown>(`/lugares/${id(slotId)}`);
+  return parseApiData(raffleDetailDataSchema, response);
+}
+
+/** POST /api/bloques/:bloqueId/lugares: suma lugares sin asignar de varios premios al bloque. */
+export async function addBlockSlots(
+  blockId: string,
+  body: AgregarLugaresBody,
+): Promise<SorteoDetalle> {
+  const response = await api.post<unknown>(`/bloques/${id(blockId)}/lugares`, body);
   return parseApiData(raffleDetailDataSchema, response);
 }
 
