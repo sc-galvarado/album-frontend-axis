@@ -219,6 +219,33 @@ describe('/tombola/$sorteoId', () => {
       expect(screen.getByTestId('stat-por-sortear')).toHaveTextContent('2');
     });
 
+    it('con 12 ganadores la lista tiene scroll y la fila actual se desplaza sola a la vista', async () => {
+      const scrollIntoView = vi.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo grande', estado: 'abierto' });
+      const termo = seedPrize(sorteo.id, 'Termo UNO', 12);
+      seedBlock(sorteo.id, { lugares: [[termo.id, 12]] });
+      await openDraw(sorteo.id);
+      await drawUntilReveal();
+
+      const list = screen.getByRole('list', { name: 'Ganadores del bloque' });
+      expect(list).toHaveClass('overflow-y-auto', 'min-h-0');
+      expect(list).not.toHaveClass('overflow-hidden');
+      expect(within(list).getAllByTestId('reveal-row')).toHaveLength(12);
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest', behavior: 'smooth' });
+
+      press({ key: 'ArrowRight' });
+      const calls = scrollIntoView.mock.calls.length;
+      expect(scrollIntoView.mock.contexts.at(-1)).toBe(
+        within(list).getAllByTestId('reveal-row')[1],
+      );
+      press({ key: 'ArrowLeft' });
+      expect(scrollIntoView.mock.calls.length).toBeGreaterThan(calls);
+      expect(scrollIntoView.mock.contexts.at(-1)).toBe(
+        within(list).getAllByTestId('reveal-row')[0],
+      );
+    });
+
     it('un click sobre la revelación también avanza', async () => {
       const { sorteo } = setup();
       await openDraw(sorteo.id);

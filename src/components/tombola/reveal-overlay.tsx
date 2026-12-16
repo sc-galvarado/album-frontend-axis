@@ -1,6 +1,8 @@
 import { Gift } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 
 import { ticketLabel } from '@/features/raffles/draw-timing';
+import { sizeByLength } from '@/features/raffles/name-size';
 import { cn } from '@/lib/utils';
 import type { Ganador } from '@/types/raffles/raffles.type';
 
@@ -22,7 +24,17 @@ export function RevealOverlay({
   reduced: boolean;
   onAdvance: () => void;
 }) {
+  const list = useRef<HTMLUListElement>(null);
   const current = winners[index];
+
+  // La fila actual se desplaza sola a la vista al avanzar o retroceder.
+  useEffect(() => {
+    const row = list.current?.querySelector('[data-state="current"]');
+    if (row && typeof row.scrollIntoView === 'function') {
+      row.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    }
+  }, [index, reduced]);
+
   if (!current) return null;
   const last = index === winners.length - 1;
 
@@ -63,7 +75,7 @@ export function RevealOverlay({
           </div>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-[1fr_600px] gap-10 group-data-[fluid=true]/stage:flex group-data-[fluid=true]/stage:flex-col group-data-[fluid=true]/stage:gap-3.5">
+        <div className="grid min-h-0 flex-1 grid-cols-[1fr_600px] grid-rows-[minmax(0,1fr)] gap-10 group-data-[fluid=true]/stage:flex group-data-[fluid=true]/stage:flex-col group-data-[fluid=true]/stage:gap-3.5">
           <div
             key={index}
             className={cn(
@@ -79,7 +91,18 @@ export function RevealOverlay({
             </div>
             <div
               data-testid="reveal-name"
-              className="mt-[34px] mb-[26px] text-[84px] leading-none font-black tracking-wide uppercase group-data-[fluid=true]/stage:my-4 group-data-[fluid=true]/stage:text-[34px]"
+              className={cn(
+                'mt-[34px] mb-[26px] line-clamp-3 max-w-full leading-[1.05] font-black tracking-wide text-balance uppercase group-data-[fluid=true]/stage:my-4 group-data-[fluid=true]/stage:text-[34px]',
+                sizeByLength(
+                  current.nombre,
+                  [
+                    [14, 'text-[84px]'],
+                    [24, 'text-[64px]'],
+                    [36, 'text-[52px]'],
+                  ],
+                  'text-[42px]',
+                ),
+              )}
             >
               {current.nombre}
             </div>
@@ -101,8 +124,9 @@ export function RevealOverlay({
           </div>
 
           <ul
+            ref={list}
             aria-label="Ganadores del bloque"
-            className="flex flex-col gap-2 overflow-hidden group-data-[fluid=true]/stage:overflow-visible"
+            className="flex min-h-0 flex-col gap-2 overflow-y-auto pr-2 [scrollbar-color:var(--color-primary)_transparent] [scrollbar-width:thin] group-data-[fluid=true]/stage:overflow-visible group-data-[fluid=true]/stage:pr-0"
           >
             {winners.map((winner, position) => {
               const waiting = position > index;

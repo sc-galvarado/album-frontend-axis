@@ -814,7 +814,7 @@ export function DrawScreen({
             data-winners={showWinners ? 'true' : 'false'}
             className={cn(
               'relative z-1 grid h-[calc(1080px-126px)] px-10 transition-[grid-template-columns] duration-700 ease-out motion-reduce:transition-none group-data-[fluid=true]/stage:flex',
-              fiveByFive ? 'py-5' : 'py-8',
+              fiveByFive ? 'py-4' : 'py-5',
               showWinners ? 'grid-cols-[1fr_472px]' : 'grid-cols-[1fr_0px]',
               'group-data-[fluid=true]/stage:flex group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:flex-col group-data-[fluid=true]/stage:gap-3.5 group-data-[fluid=true]/stage:p-3.5',
             )}
@@ -823,7 +823,7 @@ export function DrawScreen({
               <div
                 className={cn(
                   'text-center group-data-[fluid=true]/stage:mb-1.5 group-data-[fluid=true]/stage:h-auto',
-                  fiveByFive ? 'h-[104px]' : 'h-[150px]',
+                  fiveByFive ? 'h-[104px]' : 'h-[132px]',
                 )}
               >
                 <div
@@ -861,7 +861,8 @@ export function DrawScreen({
 
               <div
                 className={cn(
-                  'relative h-[640px] group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:w-full',
+                  // El área de juego toma el alto que sobra (hasta 640 px): abajo caben el botón y sus ayudas.
+                  'relative min-h-0 max-h-[640px] flex-1 group-data-[fluid=true]/stage:max-h-none group-data-[fluid=true]/stage:flex-none group-data-[fluid=true]/stage:w-full',
                   fiveByFive ? 'w-[1152px]' : 'w-[1000px]',
                 )}
               >
@@ -917,17 +918,17 @@ export function DrawScreen({
                 )}
               </div>
 
-              <div className="mt-1.5 flex flex-col items-center gap-3 group-data-[fluid=true]/stage:sticky group-data-[fluid=true]/stage:bottom-2.5 group-data-[fluid=true]/stage:z-5 group-data-[fluid=true]/stage:w-full">
+              <div className="mt-6 flex shrink-0 flex-col items-center gap-2 group-data-[fluid=true]/stage:mt-1.5 group-data-[fluid=true]/stage:gap-3 group-data-[fluid=true]/stage:sticky group-data-[fluid=true]/stage:bottom-2.5 group-data-[fluid=true]/stage:z-5 group-data-[fluid=true]/stage:w-full">
                 {disabledReason && (
                   <p
                     role="status"
                     data-testid="draw-disabled-reason"
-                    className="rounded-full bg-black/25 px-5 py-1.5 text-lg text-primary group-data-[fluid=true]/stage:text-sm"
+                    className="rounded-full bg-black/25 px-5 py-1 text-base text-primary group-data-[fluid=true]/stage:py-1.5 group-data-[fluid=true]/stage:text-sm"
                   >
                     {disabledReason}
                   </p>
                 )}
-                <div className="flex items-center gap-[18px] group-data-[fluid=true]/stage:w-full">
+                <div className="flex items-center justify-center group-data-[fluid=true]/stage:w-full">
                   <button
                     type="button"
                     data-testid="draw-button"
@@ -936,15 +937,21 @@ export function DrawScreen({
                       event.currentTarget.blur();
                       requestDraw();
                     }}
-                    className="h-[92px] rounded-full bg-primary px-14 text-[34px] font-black tracking-widest text-primary-foreground uppercase shadow-[0_10px_0_rgba(0,0,0,.28),0_18px_30px_rgba(0,0,0,.35)] outline-none focus-visible:ring-4 focus-visible:ring-ring active:translate-y-1.5 disabled:cursor-not-allowed disabled:opacity-60 disabled:grayscale group-data-[fluid=true]/stage:h-16 group-data-[fluid=true]/stage:w-full group-data-[fluid=true]/stage:px-0 group-data-[fluid=true]/stage:text-[22px]"
+                    className="h-[84px] rounded-full bg-primary px-14 text-[34px] font-black tracking-widest text-primary-foreground uppercase shadow-[0_10px_0_rgba(0,0,0,.28),0_18px_30px_rgba(0,0,0,.35)] outline-none focus-visible:ring-4 focus-visible:ring-ring active:translate-y-1.5 disabled:cursor-not-allowed disabled:opacity-60 disabled:grayscale group-data-[fluid=true]/stage:h-16 group-data-[fluid=true]/stage:w-full group-data-[fluid=true]/stage:px-0 group-data-[fluid=true]/stage:text-[22px]"
                   >
                     {buttonLabel}
                   </button>
-                  <span className="text-gris-uno group-data-[fluid=true]/stage:hidden">
+                </div>
+                {/* Las ayudas, debajo del botón y centradas (en el celular no se muestran). */}
+                <div
+                  data-testid="draw-hints"
+                  className="flex items-center justify-center gap-[18px] text-gris-uno group-data-[fluid=true]/stage:hidden"
+                >
+                  <span>
                     <Kbd>Espacio</Kbd>
                   </span>
                   {selectable.length > 1 && (
-                    <span className="text-lg text-gris-uno group-data-[fluid=true]/stage:hidden">
+                    <span className="text-lg">
                       <Kbd>↑</Kbd> <Kbd>↓</Kbd> ver bloques sorteados
                     </span>
                   )}

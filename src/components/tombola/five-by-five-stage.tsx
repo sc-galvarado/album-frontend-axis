@@ -1,4 +1,5 @@
 import { DigitReels } from '@/components/tombola/one-by-one-stage';
+import { sizeByLength } from '@/features/raffles/name-size';
 import { cn } from '@/lib/utils';
 
 /** Lo que muestra una fila de la tirada: sus rodillos y, al frenar, el ganador con su premio. */
@@ -74,7 +75,7 @@ export function FiveByFiveStage({
             <div
               data-testid="five-slot"
               className={cn(
-                'flex h-[115px] min-w-0 flex-1 flex-col justify-center rounded-2xl border-2 px-8 group-data-[fluid=true]/stage:h-[54px] group-data-[fluid=true]/stage:rounded-lg group-data-[fluid=true]/stage:px-2.5',
+                'flex h-[115px] min-w-0 flex-1 flex-col justify-center rounded-2xl border-2 px-8 group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:min-h-[54px] group-data-[fluid=true]/stage:rounded-lg group-data-[fluid=true]/stage:px-2.5',
                 row.revealed
                   ? 'border-primary bg-primary text-brand shadow-[0_10px_26px_rgba(0,0,0,.35)]'
                   : 'border-dashed border-white/25 bg-white/8 text-gris-uno',
@@ -85,7 +86,10 @@ export function FiveByFiveStage({
                 <>
                   <span
                     data-testid="five-winner-name"
-                    className="truncate text-[48px] leading-tight font-black group-data-[fluid=true]/stage:text-sm"
+                    className={cn(
+                      'line-clamp-2 leading-[1.05] font-black group-data-[fluid=true]/stage:text-sm',
+                      sizeByLength(row.revealed.nombre, [[24, 'text-[48px]']], 'text-[30px]'),
+                    )}
                   >
                     {row.revealed.nombre}
                   </span>

@@ -24,7 +24,7 @@ export function WinnersPanel({
       <ul
         aria-label="Ganadores"
         data-testid="winners"
-        className="flex flex-col gap-2 overflow-auto"
+        className="flex min-h-0 flex-col gap-2 overflow-auto"
       >
         {winners.map((winner) => (
           <li

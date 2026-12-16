@@ -61,6 +61,16 @@ describe('/tombola/$sorteoId: bloques en orden', () => {
     );
   });
 
+  it('las ayudas van debajo del botón SORTEAR, en una fila aparte', async () => {
+    await openDraw(setup().id);
+    const button = screen.getByTestId('draw-button');
+    const hints = screen.getByTestId('draw-hints');
+    expect(button.compareDocumentPosition(hints) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(hints).not.toContainElement(button);
+    expect(hints).toHaveTextContent('Espacio');
+    expect(hints).toHaveTextContent('ver bloques sorteados');
+  });
+
   it('↓ desde el bloque en turno no se mueve: nunca se llega al 4', async () => {
     await openDraw(setup().id);
     press({ key: 'ArrowDown' });

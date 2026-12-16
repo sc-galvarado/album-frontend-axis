@@ -2,6 +2,7 @@ import { Gift } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { REEL_TICK_MS } from '@/features/raffles/draw-timing';
+import { sizeByLength } from '@/features/raffles/name-size';
 import { cn } from '@/lib/utils';
 
 interface ReelsProps {
@@ -110,21 +111,21 @@ export function OneByOneStage({
   return (
     <div
       data-testid="one-by-one"
-      className="flex h-full flex-col items-center justify-between gap-6 py-4 group-data-[fluid=true]/stage:gap-3 group-data-[fluid=true]/stage:py-2"
+      className="flex h-full flex-col items-center justify-between gap-3 py-1 group-data-[fluid=true]/stage:gap-3 group-data-[fluid=true]/stage:py-2"
     >
-      <div className="flex h-[150px] items-center gap-8 group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:gap-3">
+      <div className="flex h-[130px] items-center gap-8 group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:gap-3">
         {label ? (
           <>
             {prize?.fotoUrl ? (
               <img
                 src={prize.fotoUrl}
                 alt=""
-                className="size-[130px] rounded-2xl border-4 border-primary object-cover group-data-[fluid=true]/stage:size-14"
+                className="size-[110px] rounded-2xl border-4 border-primary object-cover group-data-[fluid=true]/stage:size-14"
               />
             ) : (
               <span
                 aria-hidden
-                className="grid size-[130px] place-items-center rounded-2xl border-4 border-primary bg-white/7 text-primary group-data-[fluid=true]/stage:size-14"
+                className="grid size-[110px] place-items-center rounded-2xl border-4 border-primary bg-white/7 text-primary group-data-[fluid=true]/stage:size-14"
               >
                 <Gift className="size-14 group-data-[fluid=true]/stage:size-7" />
               </span>
@@ -155,16 +156,29 @@ export function OneByOneStage({
 
       <DigitReels count={count} digits={digits} stopped={stopped} spinning={spinning} />
 
-      <div className="h-[130px] text-center group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:min-h-14">
+      <div className="h-[190px] w-full text-center group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:min-h-14">
         {revealed && (
           <div
             data-testid="one-by-one-winner"
             className={cn(!reduced && 'animate-in duration-500 zoom-in-90')}
           >
-            <div className="text-[64px] leading-none font-black tracking-wide uppercase group-data-[fluid=true]/stage:text-3xl">
+            <div
+              data-testid="one-by-one-winner-name"
+              className={cn(
+                'line-clamp-2 leading-[1.05] font-black tracking-wide text-balance uppercase group-data-[fluid=true]/stage:text-3xl',
+                sizeByLength(
+                  revealed.nombre,
+                  [
+                    [22, 'text-[64px]'],
+                    [32, 'text-[52px]'],
+                  ],
+                  'text-[42px]',
+                ),
+              )}
+            >
               {revealed.nombre}
             </div>
-            <div className="mt-3 text-[34px] font-bold text-primary group-data-[fluid=true]/stage:text-lg">
+            <div className="mt-2 text-[34px] font-bold text-primary group-data-[fluid=true]/stage:mt-3 group-data-[fluid=true]/stage:text-lg">
               {revealed.premio}
             </div>
           </div>
