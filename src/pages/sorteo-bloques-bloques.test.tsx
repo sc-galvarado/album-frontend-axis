@@ -297,7 +297,7 @@ describe('/admin/sorteos/$id/bloques: bloques', () => {
       await userEvent.setup().click(screen.getByRole('button', { name: /Nuevo bloque/ }));
       await waitFor(() => expect(blockCards()).toHaveLength(1));
       expect(blockCards()[0]).toHaveTextContent('Bloque 1');
-      expect(blockCards()[0]).toHaveTextContent('Siguiente');
+      expect(blockCards()[0]).toHaveTextContent('Pendiente');
     });
 
     it('borrar uno con lugares pide confirmar y los lugares vuelven a Sin asignar', async () => {
@@ -328,7 +328,9 @@ describe('/admin/sorteos/$id/bloques: bloques', () => {
       await openRaffle(sorteo.id);
       await userEvent.setup().click(screen.getByRole('button', { name: 'Bajar bloque 1' }));
       await waitFor(() => expect(blockChips(1)).toEqual(['Smart TV']));
-      expect(blockCards()[0]).toHaveTextContent('Siguiente');
+      expect(blockCards()[0]).toHaveTextContent('Pendiente');
+      // El vacío se saltea: el turno es el bloque con premios.
+      expect(blockCards()[1]).toHaveTextContent('Siguiente');
       await waitFor(() =>
         expect(blockRequests.find((item) => item.route === 'orden')?.body).toEqual([
           second.id,

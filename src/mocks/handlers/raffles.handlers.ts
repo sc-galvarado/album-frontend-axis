@@ -321,7 +321,10 @@ function toDetail(raffle: MockRaffle) {
   const event = getEventMock(raffle.eventoId);
   const own = prizesOf(raffle.id);
   const ownBlocks = blocksOf(raffle.id);
-  const firstPending = ownBlocks.find((item) => item.estado === 'pendiente');
+  // El bloque en turno: el primer pendiente con lugares (los vacíos se saltean).
+  const firstPending = ownBlocks.find(
+    (item) => item.estado === 'pendiente' && slotsIn(raffle.id, item.id).length > 0,
+  );
   const free = slotsIn(raffle.id, null);
   return {
     sorteo: toSorteo(raffle),
@@ -987,7 +990,10 @@ function nextRound(block: MockBlock) {
 function toDrawScreen(raffle: MockRaffle) {
   const event = getEventMock(raffle.eventoId);
   const ownBlocks = blocksOf(raffle.id);
-  const firstPending = ownBlocks.find((item) => item.estado === 'pendiente');
+  // El bloque en turno: el primer pendiente con lugares (los vacíos se saltean).
+  const firstPending = ownBlocks.find(
+    (item) => item.estado === 'pendiente' && slotsIn(raffle.id, item.id).length > 0,
+  );
   const pendingIds = new Set(
     ownBlocks.filter((item) => item.estado === 'pendiente').map((item) => item.id),
   );
@@ -1171,6 +1177,14 @@ export const drawBlockHandler = http.post('/api/bloques/:bloqueId/sortear', ({ p
   const blockSlots = slotsIn(raffle.id, block.id);
   if (blockSlots.length === 0)
     return conflict('El bloque está vacío', 'Agregá lugares al bloque antes de sortearlo.');
+  // Los bloques se sortean en orden: solo el primer pendiente con lugares.
+  const turn = blocksOf(raffle.id).find(
+    (item) => item.estado === 'pendiente' && slotsIn(raffle.id, item.id).length > 0,
+  );
+  if (turn && turn.id !== block.id) {
+    const turnNumber = blocksOf(raffle.id).findIndex((item) => item.id === turn.id) + 1;
+    return conflict('Todavía no es su turno', `Primero sorteá el Bloque ${turnNumber}.`);
+  }
   if (block.modo === 'uno-a-uno') return drawOne(block, blockSlots, raffle);
   if (block.modo === 'cinco-a-cinco') return drawFive(block, blockSlots, raffle);
   if (blockSlots.length > elegibles) {

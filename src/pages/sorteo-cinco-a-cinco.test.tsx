@@ -17,7 +17,7 @@ import {
   setMockDrawLost,
   setMockElegibles,
 } from '@/mocks/handlers/raffles.handlers';
-import { blockState, goToBlock, startBlock } from '@/test/draw-blocks';
+import { startBlock } from '@/test/draw-blocks';
 import { renderApp } from '@/test/render-app';
 
 const SPACE = { key: ' ', code: 'Space' } as const;
@@ -293,14 +293,15 @@ describe('/tombola/$sorteoId con un bloque 5 a 5', () => {
     }
   });
 
-  it('el bloque completo sigue con el bombo y los otros bloques no tienen filas', async () => {
-    const { sorteo } = setup();
+  it('el bloque completo sigue con el bombo y no tiene filas', async () => {
+    const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo completo', estado: 'abierto' });
+    const gift = seedPrize(sorteo.id, 'Audífonos', 2);
+    seedBlock(sorteo.id, { lugares: [[gift.id, 2]] });
     await openDraw(sorteo.id);
-    goToBlock(2);
-    await waitFor(() => expect(screen.getByTestId('current-block')).toHaveTextContent('Bloque 2'));
+    await waitFor(() => expect(screen.getByTestId('current-block')).toHaveTextContent('Bloque 1'));
     expect(screen.queryByTestId('five-by-five')).not.toBeInTheDocument();
     expect(screen.queryByTestId('one-by-one')).not.toBeInTheDocument();
     expect(screen.getByTestId('draw-button')).toHaveTextContent('Sortear bloque');
-    expect(blockState(1)).toContain('Siguiente');
+    expect(screen.getByTestId('current-block-state')).toHaveTextContent('Siguiente');
   });
 });

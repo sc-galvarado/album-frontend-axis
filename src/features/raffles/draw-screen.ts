@@ -6,14 +6,51 @@ import type {
   TiradaSiguiente,
 } from '@/types/raffles/raffles.type';
 
-/** El bloque que queda elegido al abrir: el siguiente pendiente (o el primero si no hay). */
-export function initialSelection(data: PantallaTombola): string | null {
+/**
+ * El bloque en turno: el primer bloque pendiente con al menos un premio, en el orden de la
+ * pantalla. Un 1 a 1 o 5 a 5 a medias sigue pendiente y sigue en turno. No depende de `siguiente`.
+ */
+export function turnBlock(data: PantallaTombola): BloqueTombola | null {
   return (
-    data.bloques.find((block) => block.siguiente)?.id ??
-    data.bloques.find((block) => block.estado === 'pendiente')?.id ??
-    data.bloques[0]?.id ??
-    null
+    data.bloques.find((block) => block.estado === 'pendiente' && blockPrizeCount(block) > 0) ?? null
   );
+}
+
+/** Un bloque que ya tiene ganadores y no está en turno: se puede mirar hacia atrás. */
+function isLookBack(block: BloqueTombola): boolean {
+  return block.estado === 'sorteado' && block.ganadores.length > 0;
+}
+
+/**
+ * Los bloques que se pueden elegir, en orden: los ya sorteados con ganadores y, al final, el
+ * bloque en turno. Nunca un pendiente que no esté en turno.
+ */
+export function selectableIds(data: PantallaTombola): string[] {
+  const turnId = turnBlock(data)?.id;
+  return data.bloques
+    .filter((block) => block.id === turnId || isLookBack(block))
+    .map((block) => block.id);
+}
+
+/** El bloque que queda elegido al abrir: el que está en turno o, sin él, el último sorteado. */
+export function initialSelection(data: PantallaTombola): string | null {
+  const ids = selectableIds(data);
+  return turnBlock(data)?.id ?? ids[ids.length - 1] ?? data.bloques[0]?.id ?? null;
+}
+
+/**
+ * El bloque al que lleva `↑` (`delta` -1) o `↓` (`delta` 1) desde `currentId`, sin dar la
+ * vuelta. `null` si no hay a dónde ir.
+ */
+export function stepSelection(
+  data: PantallaTombola,
+  currentId: string | null | undefined,
+  delta: 1 | -1,
+): string | null {
+  const ids = selectableIds(data);
+  const index = currentId ? ids.indexOf(currentId) : -1;
+  if (index === -1) return null;
+  return ids[index + delta] ?? null;
 }
 
 /** Cuántos premios (lugares) tiene el bloque. */
@@ -137,7 +174,7 @@ function nextRoundAfter(block: BloqueTombola, result: ResultadoSorteo): TiradaSi
   };
 }
 
-/** El siguiente bloque pendiente (el que se va a sortear), o `null` si no queda ninguno. */
+/** El bloque en turno (el que se va a sortear), o `null` si no queda ninguno. */
 export function nextPendingId(data: PantallaTombola): string | null {
-  return data.bloques.find((block) => block.estado === 'pendiente')?.id ?? null;
+  return turnBlock(data)?.id ?? null;
 }

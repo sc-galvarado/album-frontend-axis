@@ -11,7 +11,7 @@ import {
   seedRaffle,
   setMockElegibles,
 } from '@/mocks/handlers/raffles.handlers';
-import { currentBlockIs, goToBlock, startBlock } from '@/test/draw-blocks';
+import { currentBlockIs, startBlock } from '@/test/draw-blocks';
 import { renderApp } from '@/test/render-app';
 
 const SPACE = { key: ' ', code: 'Space' } as const;
@@ -59,17 +59,17 @@ describe('/tombola/$sorteoId: premios ocultos y bloque en turno', () => {
     vi.useRealTimers();
   });
 
-  it('ningún modo con un bloque pendiente muestra nombres de premios', async () => {
-    await openDraw(setup().id);
-    const subtitles = ['Sorteo completo · 2 premios', 'Sorteo 1 a 1 · 2 premios, uno por tirada'];
-    for (const [index, subtitle] of subtitles.entries()) {
-      goToBlock(index + 1);
-      expect(screen.getByText(subtitle)).toBeInTheDocument();
-      for (const name of PRIZES) expect(root()).not.toHaveTextContent(name);
-    }
-    goToBlock(3);
-    expect(screen.getByText('Sorteo 5 a 5 · 6 premios, de a 5')).toBeInTheDocument();
-    for (const name of PRIZES) expect(root()).not.toHaveTextContent(name);
+  it.each([
+    ['completo', 'Sorteo completo · 2 premios'],
+    ['uno-a-uno', 'Sorteo 1 a 1 · 2 premios, uno por tirada'],
+    ['cinco-a-cinco', 'Sorteo 5 a 5 · 2 premios, de a 5'],
+  ] as const)('modo %s con el bloque en turno: sin nombres de premios', async (modo, subtitle) => {
+    const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo', estado: 'abierto' });
+    const termo = seedPrize(sorteo.id, 'Termo UNO', 2);
+    seedBlock(sorteo.id, { modo, lugares: [[termo.id, 2]] });
+    await openDraw(sorteo.id);
+    expect(screen.getByText(subtitle)).toBeInTheDocument();
+    expect(root()).not.toHaveTextContent('Termo UNO');
   });
 
   it('en la tómbola no hay "Volver a sortear el bloque"', async () => {
@@ -84,7 +84,6 @@ describe('/tombola/$sorteoId: premios ocultos y bloque en turno', () => {
     seedBlock(sorteo.id, { estado: 'sorteado', lugares: [[termo.id, 2]] });
     seedBlock(sorteo.id);
     await openDraw(sorteo.id);
-    goToBlock(1);
     expect(screen.getByText('Este bloque ya se sorteó')).toBeInTheDocument();
     expect(root()).toHaveTextContent('Termo UNO');
   });
@@ -150,8 +149,13 @@ describe('/tombola/$sorteoId: premios ocultos y bloque en turno', () => {
     expect(drawRequests).toHaveLength(0);
   });
 
-  it('solo moverse con ↑/↓ no abre el aviso; sortear en el bloque elegido sí', async () => {
-    await openDraw(setup().id);
+  it('solo moverse con ↑/↓ no abre el aviso; sortear en el bloque en turno sí', async () => {
+    const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo', estado: 'abierto' });
+    const termo = seedPrize(sorteo.id, 'Termo UNO', 3);
+    seedBlock(sorteo.id, { estado: 'sorteado', lugares: [[termo.id, 1]] });
+    seedBlock(sorteo.id, { modo: 'uno-a-uno', lugares: [[termo.id, 2]] });
+    await openDraw(sorteo.id);
+    press({ key: 'ArrowUp' });
     press({ key: 'ArrowDown' });
     expect(currentBlockIs(2)).toBe(true);
     expect(announce()).not.toBeInTheDocument();
@@ -176,8 +180,18 @@ describe('/tombola/$sorteoId: premios ocultos y bloque en turno', () => {
   });
 
   it('un 1 a 1: la segunda tirada no muestra el aviso y al terminar se anuncia el siguiente', async () => {
-    await openDraw(setup().id);
-    goToBlock(2);
+    const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo', estado: 'abierto' });
+    const tv = seedPrize(sorteo.id, 'Smart TV', 1);
+    const vale = seedPrize(sorteo.id, 'Vale de compras', 2);
+    seedBlock(sorteo.id, {
+      modo: 'uno-a-uno',
+      lugares: [
+        [tv.id, 1],
+        [vale.id, 1],
+      ],
+    });
+    seedBlock(sorteo.id, { lugares: [[vale.id, 1]] });
+    await openDraw(sorteo.id);
     startBlock();
     await waitFor(() => expect(drawRequests).toHaveLength(1));
     await advance(reelsEndAt(3, false) + 50);
@@ -187,9 +201,9 @@ describe('/tombola/$sorteoId: premios ocultos y bloque en turno', () => {
     await waitFor(() => expect(drawRequests).toHaveLength(2));
     await advance(reelsEndAt(3, false) + 50);
     await waitFor(() => expect(screen.getAllByTestId('winner-row')).toHaveLength(2));
-    // La última tirada a la vista: Espacio pasa al siguiente pendiente (el 1) y lo anuncia.
+    // La última tirada a la vista: Espacio pasa al bloque en turno y lo anuncia.
     press(SPACE);
-    expect(currentBlockIs(1)).toBe(true);
-    expect(screen.getByTestId('block-announce')).toHaveTextContent('Bloque 1');
+    expect(currentBlockIs(2)).toBe(true);
+    expect(screen.getByTestId('block-announce')).toHaveTextContent('Bloque 2');
   });
 });

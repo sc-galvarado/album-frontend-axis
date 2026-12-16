@@ -81,8 +81,9 @@ describe('/tombola/$sorteoId', () => {
     expect(screen.queryByTestId('winners')).not.toBeInTheDocument();
     expect(screen.queryByTestId('draw-block')).not.toBeInTheDocument();
     expect(currentBlockIs(1)).toBe(true);
-    expect(blockState(1)).toContain('Siguiente');
-    expect(blockState(2)).toContain('Pendiente');
+    expect(screen.getByTestId('current-block-state')).toHaveTextContent('Siguiente');
+    // Sin bloques sorteados no hay a dónde ir con ↑/↓: no se muestra la ayuda.
+    expect(screen.queryByText(/ver bloques sorteados/)).not.toBeInTheDocument();
     expect(screen.getByText('Sorteo completo · 3 premios')).toBeInTheDocument();
     expect(screen.getByTestId('draw-root')).not.toHaveTextContent(/Termo|Smart TV/);
     expect(screen.getByTestId('current-block')).toHaveTextContent('Bloque 1');
@@ -228,18 +229,6 @@ describe('/tombola/$sorteoId', () => {
   });
 
   describe('los bloques', () => {
-    it('↑ y ↓ cambian de bloque (también se puede hacer click)', async () => {
-      const { sorteo } = setup();
-      await openDraw(sorteo.id);
-      press({ key: 'ArrowDown' });
-      expect(currentBlockIs(2)).toBe(true);
-      expect(screen.getByTestId('current-block')).toHaveTextContent('Bloque 2');
-      press({ key: 'ArrowUp' });
-      expect(currentBlockIs(1)).toBe(true);
-      goToBlock(2);
-      expect(currentBlockIs(2)).toBe(true);
-    });
-
     it('un bloque sorteado muestra sus ganadores con nombre y el botón dice "Sorteado"', async () => {
       const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo', estado: 'abierto' });
       const termo = seedPrize(sorteo.id, 'Termo UNO', 2);
@@ -305,9 +294,6 @@ describe('/tombola/$sorteoId', () => {
       expect(winnerRows()).toHaveLength(0);
       expect(screen.queryByTestId('reveal')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Sortear bloque' })).toBeEnabled();
-      // Al elegir otro bloque el mensaje se va.
-      press({ key: 'ArrowDown' });
-      expect(screen.queryByTestId('draw-notice')).not.toBeInTheDocument();
     });
   });
 

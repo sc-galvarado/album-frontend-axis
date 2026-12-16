@@ -3,10 +3,13 @@ import { fireEvent, screen } from '@testing-library/react';
 const currentNumber = () =>
   Number(/\d+/.exec(screen.getByTestId('current-block').textContent ?? '')?.[0] ?? 0);
 
-/** Elige el bloque `n` como lo hace el Admin: con ↑/↓ (la tómbola no tiene lista de bloques). */
+/**
+ * Elige el bloque `n` como lo hace el Admin: con ↑/↓ (la tómbola no tiene lista de bloques). Solo
+ * se llega a los bloques sorteados y al que está en turno.
+ */
 export function goToBlock(n: number): void {
   for (let guard = 0; guard < 20 && currentNumber() !== n; guard += 1) {
-    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    fireEvent.keyDown(window, { key: currentNumber() > n ? 'ArrowUp' : 'ArrowDown' });
   }
 }
 

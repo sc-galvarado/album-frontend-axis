@@ -16,6 +16,9 @@ import {
   blockPrizeCount,
   blockSummary,
   initialSelection,
+  selectableIds,
+  stepSelection,
+  turnBlock,
   isInProgress,
   needsAnnounce,
   nextPendingId,
@@ -170,7 +173,13 @@ export function DrawScreen({
   const result = useRef<ResultadoSorteo | null>(null);
   const bursts = useRef(0);
 
-  const selected = data.bloques.find((block) => block.id === selectedId) ?? data.bloques[0];
+  // Solo se elige un bloque sorteado o el que está en turno; si el elegido dejó de poder elegirse
+  // (la pantalla se recargó), queda el bloque en turno.
+  const selectable = selectableIds(data);
+  const effectiveId =
+    selectedId && selectable.includes(selectedId) ? selectedId : initialSelection(data);
+  const selected = data.bloques.find((block) => block.id === effectiveId) ?? data.bloques[0];
+  const turn = turnBlock(data);
   const open = data.sorteo.estado === 'abierto';
   const prizeCount = selected ? blockPrizeCount(selected) : 0;
   const drawn = selected?.estado === 'sorteado';
@@ -215,15 +224,13 @@ export function DrawScreen({
     [announce, announced, select],
   );
 
+  /** `↑` va al bloque sorteado anterior y `↓` al siguiente, como mucho hasta el bloque en turno. */
   const moveSelection = useCallback(
-    (delta: number) => {
-      if (data.bloques.length === 0) return;
-      const current = data.bloques.findIndex((block) => block.id === selected?.id);
-      const next = (current + delta + data.bloques.length) % data.bloques.length;
-      const block = data.bloques[next];
-      if (block) select(block.id);
+    (delta: 1 | -1) => {
+      const next = stepSelection(data, selected?.id, delta);
+      if (next) select(next);
     },
-    [data.bloques, select, selected?.id],
+    [data, select, selected?.id],
   );
 
   /** La respuesta se perdió: se vuelve a pedir la pantalla y, si el bloque quedó sorteado, se revela. */
@@ -364,7 +371,12 @@ export function DrawScreen({
         busy.current = false;
         setPhase({ kind: 'idle' });
         setNotice({ title: info.title, message: info.message });
-        void onReload();
+        // Un 409 `Todavía no es su turno` (pantalla vieja o dos pestañas): el aviso queda a la
+        // vista, se recarga y queda elegido el bloque en turno.
+        void onReload().then((fresh) => {
+          const turnId = fresh && info.status === 409 ? initialSelection(fresh) : null;
+          if (turnId) setSelectedId(turnId);
+        });
       },
     });
   }, [canDraw, data.boletoMaximo, draw, onReload, recover, reduced, selected]);
@@ -664,7 +676,7 @@ export function DrawScreen({
       ? 'Sorteado'
       : isInProgress(selected)
         ? `En curso · ${selected.ganadores.length} de ${prizeCount}`
-        : selected.siguiente
+        : selected.id === turn?.id
           ? 'Siguiente'
           : 'Pendiente';
 
@@ -679,6 +691,10 @@ export function DrawScreen({
   let disabledReason: string | null = null;
   if (!open) {
     disabledReason = `El sorteo está en ${data.sorteo.estado}. Abrilo desde el panel para sortear.`;
+  } else if (drawn && !turn) {
+    disabledReason = 'Ya se sortearon todos los bloques';
+  } else if (drawn) {
+    disabledReason = `Este bloque ya se sorteó · ↓ vuelve al Bloque ${turn?.numero}`;
   } else if (selected && !drawn && prizeCount === 0) {
     disabledReason = 'Este bloque no tiene premios.';
   } else if (!selected) {
@@ -927,9 +943,9 @@ export function DrawScreen({
                   <span className="text-gris-uno group-data-[fluid=true]/stage:hidden">
                     <Kbd>Espacio</Kbd>
                   </span>
-                  {data.bloques.length > 1 && (
+                  {selectable.length > 1 && (
                     <span className="text-lg text-gris-uno group-data-[fluid=true]/stage:hidden">
-                      <Kbd>↑</Kbd> <Kbd>↓</Kbd> cambian de bloque
+                      <Kbd>↑</Kbd> <Kbd>↓</Kbd> ver bloques sorteados
                     </span>
                   )}
                 </div>

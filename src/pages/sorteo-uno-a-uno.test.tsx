@@ -291,10 +291,11 @@ describe('/tombola/$sorteoId con un bloque 1 a 1', () => {
   });
 
   it('un bloque normal sigue con el bombo y sortea todo de una vez', async () => {
-    const { sorteo } = setup();
+    const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo completo', estado: 'abierto' });
+    const vale = seedPrize(sorteo.id, 'Vale', 2);
+    seedBlock(sorteo.id, { lugares: [[vale.id, 2]] });
     await openDraw(sorteo.id);
-    fireEvent.keyDown(window, { key: 'ArrowDown' });
-    await waitFor(() => expect(screen.getByTestId('current-block')).toHaveTextContent('Bloque 2'));
+    await waitFor(() => expect(screen.getByTestId('current-block')).toHaveTextContent('Bloque 1'));
     expect(screen.queryByTestId('one-by-one')).not.toBeInTheDocument();
     expect(screen.queryByTestId('reels')).not.toBeInTheDocument();
     expect(screen.getByTestId('draw-button')).toHaveTextContent('Sortear bloque');
