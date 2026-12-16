@@ -46,6 +46,12 @@ async function openSubir() {
   return { ...view, user: userEvent.setup({ applyAccept: false }) };
 }
 
+/** Elige las fotos y toca "Subir N fotos": desde ahí se suben. */
+async function pickAndSubmit(user: ReturnType<typeof userEvent.setup>, files: File | File[]) {
+  await user.upload(gallery(), files);
+  await user.click(await screen.findByTestId('upload-submit'));
+}
+
 const gallery = () => screen.getByLabelText('Elegir de la galería');
 const rows = () =>
   within(screen.getByRole('list', { name: 'Fotos para subir' })).getAllByRole('listitem');
@@ -65,16 +71,17 @@ describe('/evento/$slug/subir', () => {
       'href',
       `/evento/${TODAY_EVENT_SLUG}/album`,
     );
+    // Sin fotos subiendo no hay aviso de "siguen subiendo".
     expect(
-      screen.getByText('Las fotos siguen subiendo aunque salgas de esta pantalla.'),
-    ).toBeInTheDocument();
+      screen.queryByText('Las fotos siguen subiendo aunque salgas de esta pantalla.'),
+    ).not.toBeInTheDocument();
     // El chip del boleto sigue en la cabecera del evento.
     expect(screen.getByRole('link', { name: 'Boleto #012' })).toBeInTheDocument();
   });
 
   it('elegir dos fotos: las sube de a una, las marca Compartida y avisa "2 fotos compartidas"', async () => {
     const { user } = await openSubir();
-    await user.upload(gallery(), [photo('a.jpg'), photo('b.png', 'image/png')]);
+    await pickAndSubmit(user, [photo('a.jpg'), photo('b.png', 'image/png')]);
     expect(await screen.findByTestId('upload-count')).toHaveTextContent(/^2 fotos/);
     expect(rows()).toHaveLength(2);
     await waitFor(() => expect(screen.getAllByText('Compartida')).toHaveLength(2));
@@ -87,7 +94,7 @@ describe('/evento/$slug/subir', () => {
 
   it('una sola foto avisa "1 foto compartida · puedes seguir navegando"', async () => {
     const { user } = await openSubir();
-    await user.upload(gallery(), photo());
+    await pickAndSubmit(user, photo());
     expect(
       await screen.findByText('1 foto compartida · puedes seguir navegando'),
     ).toBeInTheDocument();
@@ -116,7 +123,7 @@ describe('/evento/$slug/subir', () => {
     it('Subiendo la que va y En cola las de atrás; al soltar, Compartida', async () => {
       const release = gateUploads();
       const { user } = await openSubir();
-      await user.upload(gallery(), [photo('a.jpg'), photo('b.jpg')]);
+      await pickAndSubmit(user, [photo('a.jpg'), photo('b.jpg')]);
       expect(await screen.findByText(/^Subiendo \d+%$/)).toBeInTheDocument();
       expect(screen.getByText('En cola')).toBeInTheDocument();
       expect(screen.getByRole('progressbar')).toBeInTheDocument();
@@ -127,7 +134,7 @@ describe('/evento/$slug/subir', () => {
     it('un 503 que se recupera: "Sin señal · se reintentará sola" y termina Compartida', async () => {
       server.use(flakyUploadHandler(1));
       const { user } = await openSubir();
-      await user.upload(gallery(), photo());
+      await pickAndSubmit(user, photo());
       expect(await screen.findByText('Sin señal · se reintentará sola')).toBeInTheDocument();
       expect(await screen.findByText('Compartida')).toBeInTheDocument();
       // El reintento fue con el mismo ID de subida.
@@ -148,7 +155,7 @@ describe('/evento/$slug/subir', () => {
         ),
       );
       const { user } = await openSubir();
-      await user.upload(gallery(), photo());
+      await pickAndSubmit(user, photo());
       expect(await screen.findByText('Sin señal · se reintentará sola')).toBeInTheDocument();
       window.dispatchEvent(new Event('online'));
       expect(await screen.findByText('Compartida')).toBeInTheDocument();
@@ -168,7 +175,7 @@ describe('/evento/$slug/subir', () => {
       async (_s, handler, message) => {
         server.use(handler);
         const { user } = await openSubir();
-        await user.upload(gallery(), photo());
+        await pickAndSubmit(user, photo());
         expect(await screen.findByText(message)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Quitar' }));
@@ -190,7 +197,7 @@ describe('/evento/$slug/subir', () => {
         ),
       );
       const { user } = await openSubir();
-      await user.upload(gallery(), photo());
+      await pickAndSubmit(user, photo());
       await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
       expect(await screen.findByText('Compartida')).toBeInTheDocument();
       expect(getReceivedUploads()[0]?.uploadId).toBe(ids[0]);
@@ -199,7 +206,7 @@ describe('/evento/$slug/subir', () => {
     it('✕ quita la foto que está subiendo y cancela el request', async () => {
       gateUploads();
       const { user } = await openSubir();
-      await user.upload(gallery(), photo('a.jpg'));
+      await pickAndSubmit(user, photo('a.jpg'));
       await screen.findByText(/^Subiendo \d+%$/);
       await user.click(screen.getByRole('button', { name: 'Quitar a.jpg' }));
       expect(screen.queryByRole('list', { name: 'Fotos para subir' })).not.toBeInTheDocument();
@@ -208,7 +215,7 @@ describe('/evento/$slug/subir', () => {
 
     it('con todas compartidas, "Subir otras fotos" limpia el lote', async () => {
       const { user } = await openSubir();
-      await user.upload(gallery(), photo());
+      await pickAndSubmit(user, photo());
       await user.click(await screen.findByRole('button', { name: 'Subir otras fotos' }));
       expect(screen.queryByRole('list', { name: 'Fotos para subir' })).not.toBeInTheDocument();
       expect(screen.getByTestId('upload-count')).toHaveTextContent('0 fotos');
@@ -226,7 +233,7 @@ describe('/evento/$slug/subir', () => {
         }),
       );
       const { user } = await openSubir();
-      await user.upload(gallery(), [photo('a.jpg'), photo('b.jpg')]);
+      await pickAndSubmit(user, [photo('a.jpg'), photo('b.jpg')]);
       // `b.jpg` espera en la cola: su request todavía no salió.
       await user.type(screen.getByLabelText(/Descripción \(opcional\) de b\.jpg/), 'El brindis');
       release();
@@ -245,7 +252,7 @@ describe('/evento/$slug/subir', () => {
         }),
       );
       const { user } = await openSubir();
-      await user.upload(gallery(), photo('a.jpg'));
+      await pickAndSubmit(user, photo('a.jpg'));
       await screen.findByText('Compartida');
       const input = screen.getByLabelText(/Descripción \(opcional\) de a\.jpg/);
       await user.type(input, 'Bienvenida en el lobby');
@@ -261,7 +268,7 @@ describe('/evento/$slug/subir', () => {
         ),
       );
       const { user } = await openSubir();
-      await user.upload(gallery(), photo('a.jpg'));
+      await pickAndSubmit(user, photo('a.jpg'));
       await screen.findByText('Compartida');
       const input = screen.getByLabelText(/Descripción \(opcional\) de a\.jpg/);
       await user.type(input, 'Mi texto');
@@ -275,7 +282,7 @@ describe('/evento/$slug/subir', () => {
 
     it('el contador de caracteres aparece al acercarse a 300', async () => {
       const { user } = await openSubir();
-      await user.upload(gallery(), photo('a.jpg'));
+      await pickAndSubmit(user, photo('a.jpg'));
       await screen.findByText('Compartida');
       const input = screen.getByLabelText(/Descripción \(opcional\) de a\.jpg/);
       expect(screen.queryByText(/\/300$/)).not.toBeInTheDocument();
@@ -302,7 +309,7 @@ describe('/evento/$slug/subir', () => {
       ),
     );
     const { user, router } = await openSubir();
-    await user.upload(gallery(), photo());
+    await pickAndSubmit(user, photo());
     expect(await screen.findByRole('heading', { level: 1, name: 'Registro' })).toBeInTheDocument();
     expect(useParticipantStore.getState().token).toBeNull();
     expect(router.state.location.pathname).toBe('/');
@@ -310,11 +317,101 @@ describe('/evento/$slug/subir', () => {
   });
 });
 
+describe('botón Subir', () => {
+  it('elegir 3 fotos no llama a la API: quedan "Lista para subir" y el botón dice "Subir 3 fotos"', async () => {
+    const { user } = await openSubir();
+    await user.upload(gallery(), [photo('a.jpg'), photo('b.jpg'), photo('c.jpg')]);
+    expect(await screen.findByRole('button', { name: 'Subir 3 fotos' })).toBeInTheDocument();
+    expect(screen.getAllByText('Lista para subir')).toHaveLength(3);
+    expect(screen.getByTestId('upload-count')).toHaveTextContent('3 fotos · 3 listas para subir');
+    expect(screen.getByTestId('upload-count')).not.toHaveTextContent('subiendo');
+    expect(screen.getByText('Tocá Subir para compartirlas.')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Las fotos siguen subiendo aunque salgas de esta pantalla.'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Listo, volver al álbum' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Volver al álbum' })).toBeInTheDocument();
+    // Pasa un rato y sigue sin subir nada.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(getReceivedUploads()).toHaveLength(0);
+  });
+
+  it('con una sola foto dice "Subir 1 foto"', async () => {
+    const { user } = await openSubir();
+    await user.upload(gallery(), photo());
+    expect(await screen.findByRole('button', { name: 'Subir 1 foto' })).toBeInTheDocument();
+  });
+
+  it('"Subir 3 fotos" las sube y el botón vuelve a "Listo, volver al álbum"', async () => {
+    const { user } = await openSubir();
+    await user.upload(gallery(), [photo('a.jpg'), photo('b.jpg'), photo('c.jpg')]);
+    await user.click(await screen.findByRole('button', { name: 'Subir 3 fotos' }));
+    expect(await screen.findByRole('link', { name: 'Listo, volver al álbum' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Subir \d+ fotos?$/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText('Compartida')).toHaveLength(3));
+    expect(getReceivedUploads()).toHaveLength(3);
+    expect(await screen.findByText('3 fotos compartidas')).toBeInTheDocument();
+  });
+
+  it('Quitar una elegida la saca sin llamar a la API y el botón pasa a "Subir 2 fotos"', async () => {
+    const { user } = await openSubir();
+    await user.upload(gallery(), [photo('a.jpg'), photo('b.jpg'), photo('c.jpg')]);
+    await user.click(await screen.findByRole('button', { name: 'Quitar b.jpg' }));
+    expect(screen.getByRole('button', { name: 'Subir 2 fotos' })).toBeInTheDocument();
+    expect(rows()).toHaveLength(2);
+    expect(getReceivedUploads()).toHaveLength(0);
+  });
+
+  it('una descripción escrita antes de subir queda en la foto subida', async () => {
+    const { user } = await openSubir();
+    await user.upload(gallery(), photo('a.jpg'));
+    await user.type(await screen.findByLabelText('Descripción (opcional) de a.jpg'), 'En la cena');
+    await user.click(screen.getByRole('button', { name: 'Subir 1 foto' }));
+    await screen.findByText('Compartida');
+    expect(getReceivedUploads()[0]?.descripcion).toBe('En la cena');
+  });
+
+  it('sumar más fotos antes de tocar Subir suma al contador y al botón', async () => {
+    const { user } = await openSubir();
+    await user.upload(gallery(), [photo('a.jpg'), photo('b.jpg')]);
+    await user.upload(gallery(), photo('c.jpg'));
+    expect(await screen.findByRole('button', { name: 'Subir 3 fotos' })).toBeInTheDocument();
+    expect(screen.getByTestId('upload-count')).toHaveTextContent('3 fotos · 3 listas para subir');
+  });
+
+  it('salir de la pantalla y volver conserva las elegidas; no hay píldora de "subiendo"', async () => {
+    const { user } = await openSubir();
+    await user.upload(gallery(), [photo('a.jpg'), photo('b.jpg')]);
+    await user.click(await screen.findByRole('link', { name: 'Volver al álbum' }));
+    await screen.findByText('Todavía no hay fotos. ¡Subí la primera!');
+    expect(screen.queryByRole('link', { name: /^Subiendo/ })).not.toBeInTheDocument();
+    await user.click(screen.getAllByRole('link', { name: 'Subir fotos' }).at(-1)!);
+    expect(await screen.findByRole('button', { name: 'Subir 2 fotos' })).toBeInTheDocument();
+    expect(rows()).toHaveLength(2);
+    expect(getReceivedUploads()).toHaveLength(0);
+  });
+
+  it('con unas subiendo y otras elegidas, el contador las separa', async () => {
+    gateUploads();
+    const { user } = await openSubir();
+    await pickAndSubmit(user, photo('a.jpg'));
+    await screen.findByText(/^Subiendo \d+%$/);
+    await user.upload(gallery(), [photo('b.jpg'), photo('c.jpg')]);
+    expect(await screen.findByTestId('upload-count')).toHaveTextContent(
+      '3 fotos · 2 listas para subir · 1 subiendo',
+    );
+    expect(screen.getByRole('button', { name: 'Subir 2 fotos' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Las fotos siguen subiendo aunque salgas de esta pantalla.'),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('subidas fuera de la pantalla', () => {
   it('en otra página del evento, la cabecera muestra "Subiendo 1 foto…" y lleva a /subir', async () => {
     const release = gateUploads();
     const { user, router } = await openSubir();
-    await user.upload(gallery(), photo());
+    await pickAndSubmit(user, photo());
     await screen.findByText(/^Subiendo \d+%$/);
     // En /subir no se repite la píldora: la pantalla ya muestra el estado.
     expect(screen.queryByRole('link', { name: /^Subiendo 1 foto/ })).not.toBeInTheDocument();
@@ -336,7 +433,7 @@ describe('subidas fuera de la pantalla', () => {
   it('sin señal la píldora dice "Sin señal · 1 foto esperando"', async () => {
     server.use(http.post('/api/album/:slug/fotos', () => HttpResponse.error()));
     const { user } = await openSubir();
-    await user.upload(gallery(), photo());
+    await pickAndSubmit(user, photo());
     await screen.findByText('Sin señal · se reintentará sola');
     await user.click(screen.getByRole('link', { name: 'Listo, volver al álbum' }));
     expect(
@@ -347,7 +444,7 @@ describe('subidas fuera de la pantalla', () => {
   it('las fotos siguen subiendo aunque se salga de la pantalla y se vuelva: la fila sigue ahí', async () => {
     const release = gateUploads();
     const { user } = await openSubir();
-    await user.upload(gallery(), photo('a.jpg'));
+    await pickAndSubmit(user, photo('a.jpg'));
     await screen.findByText(/^Subiendo \d+%$/);
     await user.click(screen.getByRole('link', { name: 'Listo, volver al álbum' }));
     await user.click(await screen.findByRole('link', { name: 'Subiendo 1 foto…' }));

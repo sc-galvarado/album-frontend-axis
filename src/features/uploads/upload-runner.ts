@@ -162,16 +162,16 @@ export function createUploadRunner(
   }
 
   /**
-   * Agrega las fotos elegidas a la cola del evento. Rechaza lo que no es imagen y, si pasan del
-   * máximo por vez (`max`, que incluye las que ya están en la pantalla), agrega las primeras.
-   * Devuelve las que quedaron en la cola.
+   * Agrega las fotos elegidas a la pantalla del evento, en `elegida`: esperan a `submit`. No se
+   * achican ni se suben. Rechaza lo que no es imagen; no hay tope de cantidad. Devuelve las que
+   * quedaron.
    */
   function addFiles(slug: string, files: File[]): UploadItem[] {
     start();
     const images = files.filter((file) => file.type.startsWith('image/'));
     if (images.length < files.length) deps.notify.rejected(NOT_AN_IMAGE_MESSAGE);
 
-    // Sin tope de cantidad (ni por subida ni por persona): todas las imágenes entran a la cola.
+    // Sin tope de cantidad (ni por subida ni por persona): todas las imágenes entran.
     const created = images.map<UploadItem>((file) => {
       const localId = deps.newUploadId();
       payloads.set(localId, { file, blob: null });
@@ -181,9 +181,10 @@ export function createUploadRunner(
         uploadId: deps.newUploadId(),
         slug,
         fileName: file.name,
-        previewUrl: null,
+        // Vista previa liviana: un object URL del archivo, sin achicarlo ni leerlo a memoria.
+        previewUrl: deps.createObjectURL(file),
         descripcion: '',
-        status: 'preparando',
+        status: 'elegida',
         progress: 0,
         errorMessage: null,
         needsNewUploadId: false,
@@ -193,11 +194,23 @@ export function createUploadRunner(
         descriptionError: null,
       };
     });
-    if (created.length > 0) {
-      state().add(created);
-      void prepareLoop();
-    }
+    if (created.length > 0) state().add(created);
     return created;
+  }
+
+  /**
+   * "Subir N fotos": pasa todas las `elegida` del evento a la cola normal (achicar de a una,
+   * subir de a una, reintentos). Suelta la vista previa del archivo; la miniatura nueva llega al
+   * achicarla. Devuelve cuántas pasaron.
+   */
+  function submit(slug: string): number {
+    const chosen = state().items.filter((item) => item.slug === slug && item.status === 'elegida');
+    for (const item of chosen) {
+      release(item);
+      state().patch(item.localId, { status: 'preparando', previewUrl: null });
+    }
+    if (chosen.length > 0) void prepareLoop();
+    return chosen.length;
   }
 
   /** Quita una foto que todavía no se subió (cancela con `AbortSignal` si estaba subiendo) o un error. */
@@ -454,6 +467,7 @@ export function createUploadRunner(
 
   return {
     addFiles,
+    submit,
     remove,
     retry,
     clearShared,

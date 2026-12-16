@@ -4,7 +4,12 @@ import type { Foto } from '@/types/photos/photos.type';
 
 /** Estados de una foto en la cola de subidas. */
 export type UploadStatus =
-  'preparando' | 'en-cola' | 'subiendo' | 'reintentando' | 'compartida' | 'error';
+  'elegida' | 'preparando' | 'en-cola' | 'subiendo' | 'reintentando' | 'compartida' | 'error';
+
+/**
+ * `elegida`: la persona la eligió pero todavía no tocó "Subir". No se achica ni se sube, y no
+ * cuenta como subida pendiente.
+ */
 
 /** Estados en los que la foto todavía no terminó (cuentan como "subidas pendientes"). */
 const PENDING_STATUSES: readonly UploadStatus[] = [
@@ -22,7 +27,7 @@ export interface UploadItem {
   /** Slug del evento al que va la foto. */
   slug: string;
   fileName: string;
-  /** Vista previa chica (URL de objeto); `null` hasta que se prepara la foto. */
+  /** Vista previa (URL de objeto): del archivo elegido mientras espera y, ya achicada, la miniatura. */
   previewUrl: string | null;
   /** Lo que la persona escribió en "Descripción (opcional)". */
   descripcion: string;

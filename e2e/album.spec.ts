@@ -198,6 +198,7 @@ async function uploadByUi(page: Page, slug: string, name: string): Promise<strin
       /\/api\/album\/[^/]+\/fotos$/.test(candidate.url()),
   );
   await page.getByLabel('Elegir de la galería').setInputFiles(png(name, [20, 120, 200], [120, 80]));
+  await page.getByRole('button', { name: 'Subir 1 foto' }).click();
   const created = (await (await response).json()) as { data: { foto: { id: string } } };
   await expect(page.getByText('Compartida', { exact: true })).toBeVisible();
   return created.data.foto.id;

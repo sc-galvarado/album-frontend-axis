@@ -53,11 +53,7 @@ async function register(page: Page, identidad: string): Promise<void> {
 }
 
 /** Entra por el QR, se registra y abre "Subir fotos" desde el álbum. */
-async function openUploadScreen(
-  page: Page,
-  evento: TestEvent,
-  identidad: string,
-): Promise<void> {
+async function openUploadScreen(page: Page, evento: TestEvent, identidad: string): Promise<void> {
   await page.goto(`/evento/${evento.slug}`);
   await register(page, identidad);
   await expect(page).toHaveURL(new RegExp(`/evento/${evento.slug}/album$`));
@@ -93,6 +89,8 @@ test('subir dos fotos, una con descripción: Compartida, toast y miniatura JPEG'
       .setInputFiles([png('rojo.png', [200, 40, 40]), png('azul.png', [30, 60, 200])]);
     await expect(page.getByTestId('upload-count')).toHaveText(/^2 fotos/);
     await page.getByLabel(/Descripción \(opcional\) de rojo\.png/).fill('El brindis');
+    // Elegir no sube: recién al tocar "Subir 2 fotos" salen.
+    await page.getByRole('button', { name: 'Subir 2 fotos' }).click();
 
     // Las dos terminan, con el aviso y sin bloquear la pantalla.
     await expect(page.getByText('Compartida', { exact: true })).toHaveCount(2);
@@ -170,6 +168,7 @@ test('sin señal a mitad de la subida: reintenta sola con el mismo ID y no dupli
     });
 
     await page.getByLabel('Elegir de la galería').setInputFiles(png('verde.png', [30, 160, 60]));
+    await page.getByRole('button', { name: 'Subir 1 foto' }).click();
     await expect(page.getByText('Sin señal · se reintentará sola')).toBeVisible();
 
     // Vuelve la señal: el evento `online` reintenta de inmediato.

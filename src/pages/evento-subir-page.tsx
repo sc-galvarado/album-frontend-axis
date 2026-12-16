@@ -14,7 +14,7 @@ const PICKER_CLASS =
   'flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand bg-background px-4 py-3 text-base font-bold text-brand transition-colors focus-within:ring-[3px] focus-within:ring-ring/50 hover:bg-accent';
 
 /**
- * `/evento/$slug/subir`: elegir o sacar fotos y subirlas en segundo plano. La cola
+ * `/evento/$slug/subir`: elegir o sacar fotos (quedan esperando) y subirlas con "Subir N fotos". La cola
  * (`features/uploads/upload-runner.ts`) no depende de esta pantalla: las fotos siguen subiendo
  * aunque la persona salga.
  */
@@ -24,6 +24,7 @@ export function EventoSubirPage({ slug }: { slug: string }) {
   const allItems = useUploadQueueStore((state) => state.items);
   const items = useMemo(() => selectItemsOf(allItems, slug), [allItems, slug]);
   const pending = items.filter(isPending).length;
+  const ready = items.filter((item) => item.status === 'elegida').length;
   const canClear = pending === 0 && items.some((item) => item.status === 'compartida');
 
   const cameraId = useId();
@@ -48,7 +49,7 @@ export function EventoSubirPage({ slug }: { slug: string }) {
   };
 
   return (
-    <section className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-44 md:pb-0">
+    <section className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-60 md:pb-0">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-black tracking-wide uppercase md:text-3xl">Subir fotos</h1>
         <p className="text-base font-bold">{evento.name}</p>
@@ -103,7 +104,8 @@ export function EventoSubirPage({ slug }: { slug: string }) {
         <div className="flex items-center gap-3">
           <p data-testid="upload-count" className="text-sm font-bold">
             {items.length === 1 ? '1 foto' : `${items.length} fotos`}
-            {pending > 0 && ` · ${pending} por subir`}
+            {ready > 0 && ` · ${ready === 1 ? '1 lista' : `${ready} listas`} para subir`}
+            {pending > 0 && ` · ${pending} subiendo`}
           </p>
         </div>
         {canClear && (
@@ -128,14 +130,45 @@ export function EventoSubirPage({ slug }: { slug: string }) {
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:border-0 md:p-0">
-        <Button asChild size="lg" className="w-full">
-          <Link to="/evento/$slug/album" params={{ slug }}>
-            Listo, volver al álbum
-          </Link>
-        </Button>
-        <p className="text-center text-xs text-muted-foreground">
-          Las fotos siguen subiendo aunque salgas de esta pantalla.
-        </p>
+        {ready > 0 ? (
+          <>
+            <Button
+              type="button"
+              size="lg"
+              data-testid="upload-submit"
+              className="min-h-11 w-full"
+              onClick={() => uploadRunner.submit(slug)}
+            >
+              {ready === 1 ? 'Subir 1 foto' : `Subir ${ready} fotos`}
+            </Button>
+            <Button asChild variant="outline" size="lg" className="min-h-11 w-full">
+              <Link to="/evento/$slug/album" params={{ slug }}>
+                Volver al álbum
+              </Link>
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              Tocá Subir para compartirlas.
+            </p>
+            {pending > 0 && (
+              <p className="text-center text-xs text-muted-foreground">
+                Las fotos siguen subiendo aunque salgas de esta pantalla.
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <Button asChild size="lg" className="w-full">
+              <Link to="/evento/$slug/album" params={{ slug }}>
+                Listo, volver al álbum
+              </Link>
+            </Button>
+            {pending > 0 && (
+              <p className="text-center text-xs text-muted-foreground">
+                Las fotos siguen subiendo aunque salgas de esta pantalla.
+              </p>
+            )}
+          </>
+        )}
       </div>
     </section>
   );

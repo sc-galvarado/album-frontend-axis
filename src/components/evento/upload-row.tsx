@@ -15,6 +15,9 @@ const COUNTER_FROM = 250;
 
 function Status({ item }: { item: UploadItem }) {
   switch (item.status) {
+    case 'elegida':
+      // Espera a que la persona toque "Subir N fotos".
+      return <p className="text-sm font-medium text-brand">Lista para subir</p>;
     case 'preparando':
       // Espera su turno para achicarse (de a una, para no llenar la memoria con muchas fotos):
       // se ve como "En cola", sin animación, aunque haya decenas.
@@ -98,7 +101,13 @@ export function UploadRow({ item }: { item: UploadItem }) {
     <li className="flex items-start gap-3 rounded-xl border bg-card p-3">
       <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
         {item.previewUrl ? (
-          <img src={item.previewUrl} alt="" className="size-full object-cover" />
+          <img
+            src={item.previewUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="size-full object-cover"
+          />
         ) : (
           <ImageIcon aria-hidden className="size-6" />
         )}
@@ -128,6 +137,17 @@ export function UploadRow({ item }: { item: UploadItem }) {
       </div>
       {item.status === 'error' || shared ? (
         <span className="size-11 shrink-0" aria-hidden />
+      ) : item.status === 'elegida' ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-11 shrink-0"
+          aria-label={`Quitar ${item.fileName}`}
+          onClick={() => uploadRunner.remove(item.localId)}
+        >
+          Quitar
+        </Button>
       ) : (
         <Button
           type="button"

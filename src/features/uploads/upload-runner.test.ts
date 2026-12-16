@@ -8,7 +8,7 @@ import {
   axiosNetworkError,
   axiosResponseError,
 } from '@/test/axios-error';
-import { createUploadQueueStore, type UploadItem } from '@/store/upload-queue.store';
+import { createUploadQueueStore, isPending, type UploadItem } from '@/store/upload-queue.store';
 import type { Foto, UploadPhotoInput } from '@/types/photos/photos.type';
 
 function foto(id: string, descripcion: string | null = null): Foto {
@@ -60,10 +60,20 @@ function setup(overrides: Partial<UploadRunnerDeps> = {}) {
     notify: { shared: vi.fn(), rejected: vi.fn() },
     ...overrides,
   };
-  const runner = createUploadRunner(deps, store);
-  runners.push(runner);
+  const raw = createUploadRunner(deps, store);
+  runners.push(raw);
+  // Casi todas las pruebas quieren fotos ya confirmadas: `addFiles` las elige y `submit` las manda.
+  // Las de `elegida` usan `raw` (elegir sin subir).
+  const runner = {
+    ...raw,
+    addFiles: (slug: string, files: File[]) => {
+      const created = raw.addFiles(slug, files);
+      raw.submit(slug);
+      return created;
+    },
+  };
   const items = (): UploadItem[] => store.getState().items;
-  return { store, deps, runner, uploads, items };
+  return { store, deps, runner, raw, uploads, items };
 }
 
 /** Deja correr las promesas pendientes y los timers que vencen en `ms`. */
@@ -76,6 +86,65 @@ describe('cola de subidas', () => {
   afterEach(() => {
     for (const runner of runners.splice(0)) runner.dispose();
     vi.useRealTimers();
+  });
+
+  describe('elegir y subir (botón Subir)', () => {
+    it('elegir no achica ni sube: quedan en elegida, con vista previa del archivo y sin pendientes', async () => {
+      const { raw, items, deps, store } = setup();
+      raw.addFiles('fiesta', [image('a.jpg'), image('b.jpg'), image('c.jpg')]);
+      await tick(50);
+      expect(items().map((item) => item.status)).toEqual(['elegida', 'elegida', 'elegida']);
+      expect(items().every((item) => item.previewUrl?.startsWith('blob:preview-'))).toBe(true);
+      expect(deps.prepare).not.toHaveBeenCalled();
+      expect(deps.upload).not.toHaveBeenCalled();
+      expect(items().filter(isPending)).toHaveLength(0);
+      expect(store.getState().items).toHaveLength(3);
+    });
+
+    it('submit pasa solo las elegidas de ese evento a la cola y suelta la vista previa del archivo', async () => {
+      const { raw, items, deps, uploads } = setup();
+      raw.addFiles('fiesta', [image('a.jpg'), image('b.jpg')]);
+      raw.addFiles('otro', [image('z.jpg')]);
+      const before = items()
+        .filter((item) => item.slug === 'fiesta')
+        .map((item) => item.previewUrl);
+      expect(raw.submit('fiesta')).toBe(2);
+      for (const url of before) expect(deps.revokeObjectURL).toHaveBeenCalledWith(url);
+      await tick();
+      expect(uploads).toHaveLength(1);
+      expect(items().find((item) => item.slug === 'otro')?.status).toBe('elegida');
+    });
+
+    it('quitar una elegida la saca sin tocar el servidor y libera su vista previa', () => {
+      const { raw, items, deps } = setup();
+      const [created] = raw.addFiles('fiesta', [image('a.jpg'), image('b.jpg')]);
+      raw.remove(created?.localId ?? '');
+      expect(items()).toHaveLength(1);
+      expect(deps.revokeObjectURL).toHaveBeenCalledWith(created?.previewUrl);
+      expect(deps.upload).not.toHaveBeenCalled();
+    });
+
+    it('la descripción escrita mientras es elegida viaja con la subida', async () => {
+      const { raw, uploads } = setup();
+      const [created] = raw.addFiles('fiesta', [image('a.jpg')]);
+      raw.setDescription(created?.localId ?? '', '  En la cena  ');
+      raw.submit('fiesta');
+      await tick();
+      expect(uploads[0]?.input.descripcion).toBe('En la cena');
+    });
+
+    it('el aviso final cuenta solo las que se subieron, no las elegidas que esperan', async () => {
+      const { raw, uploads, deps } = setup();
+      const [first] = raw.addFiles('fiesta', [image('a.jpg')]);
+      raw.submit('fiesta');
+      raw.addFiles('fiesta', [image('b.jpg'), image('c.jpg')]);
+      await tick();
+      uploads[0]?.resolve(foto('f1'));
+      await tick();
+      expect(first?.localId).toBeTruthy();
+      expect(deps.notify.shared).toHaveBeenCalledTimes(1);
+      expect(deps.notify.shared).toHaveBeenCalledWith(1);
+    });
   });
 
   describe('agregar', () => {
@@ -451,7 +520,8 @@ describe('cola de subidas', () => {
       await tick();
       runner.remove(created[1]?.localId ?? '');
       expect(items().map((item) => item.fileName)).toEqual(['a.jpg']);
-      expect(deps.revokeObjectURL).not.toHaveBeenCalled(); // todavía no tenía vista previa
+      // Solo las dos vistas previas del archivo que soltó submit: la quitada no tenía otra.
+      expect(deps.revokeObjectURL).toHaveBeenCalledTimes(2);
       uploads[0]?.resolve(foto('f1'));
       await tick();
       expect(uploads).toHaveLength(1);
