@@ -2,7 +2,6 @@ import type { z } from 'zod';
 
 import type {
   addSlotsBodySchema,
-  annulDataSchema,
   blockModeSchema,
   blockSchema,
   drawBlockSchema,
@@ -55,7 +54,6 @@ export type BloqueTombola = z.infer<typeof drawBlockSchema>;
 export type PantallaTombola = z.infer<typeof drawScreenDataSchema>;
 export type ResultadoSorteo = z.infer<typeof drawResultDataSchema>;
 
-export type AnulacionSorteo = z.infer<typeof annulDataSchema>;
 export type GanadorResultado = z.infer<typeof resultWinnerSchema>;
 export type BloqueResultado = z.infer<typeof resultBlockSchema>;
 export type ResultadosSorteo = z.infer<typeof resultsDataSchema>;

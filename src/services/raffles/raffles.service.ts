@@ -5,7 +5,6 @@ import {
 } from '@/features/axios/helpers/api-response.helper';
 import { api } from '@/features/axios/lib/axios.lib';
 import {
-  annulDataSchema,
   drawResultDataSchema,
   drawScreenDataSchema,
   eventWinnersDataSchema,
@@ -17,7 +16,6 @@ import {
 } from '@/schemas/raffles/raffles.schema';
 import type {
   AgregarLugaresBody,
-  AnulacionSorteo,
   DividirBody,
   GanadoresEvento,
   ImportarPremiosBody,
@@ -207,12 +205,6 @@ export async function drawBlock(blockId: string): Promise<ResultadoSorteo> {
 }
 
 // --- Resultados y volver a sortear (fase 4) ------------------------------------------------
-
-/** POST /api/bloques/:bloqueId/anular: borra los ganadores del bloque y lo deja pendiente. */
-export async function annulBlock(blockId: string): Promise<AnulacionSorteo> {
-  const response = await api.post<unknown>(`/bloques/${id(blockId)}/anular`, {});
-  return parseApiData(annulDataSchema, response);
-}
 
 /** GET /api/sorteos/:sorteoId/resultados */
 export async function getResults(

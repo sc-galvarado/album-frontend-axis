@@ -1,6 +1,5 @@
 import { FIVE_BY_FIVE } from '@/schemas/raffles/raffles.schema';
 import type {
-  AnulacionSorteo,
   BloqueTombola,
   PantallaTombola,
   ResultadoSorteo,
@@ -24,27 +23,22 @@ export function blockPrizeCount(block: BloqueTombola): number {
     : block.premios.reduce((sum, premio) => sum + premio.cantidad, 0);
 }
 
-/** `Termo ×2 · Smart TV`: los premios del bloque agrupados, en el orden del inventario. */
-export function summarizePrizes(block: BloqueTombola): string {
-  const source =
-    block.estado === 'sorteado' && block.ganadores.length > 0
-      ? groupWinnerPrizes(block)
-      : block.premios.map((premio) => ({ nombre: premio.nombre, cantidad: premio.cantidad }));
-  return source
-    .map((premio) => (premio.cantidad > 1 ? `${premio.nombre} ×${premio.cantidad}` : premio.nombre))
-    .join(' · ');
+/**
+ * El juego del bloque y cuántos premios tiene, sin decir cuáles: `Sorteo completo · 10 premios`,
+ * `Sorteo 1 a 1 · 10 premios` o `Sorteo 5 a 5 · 17 premios, de a 5`. Los premios no se ven antes
+ * de su ganador.
+ */
+export function blockSummary(block: BloqueTombola): string {
+  const count = blockPrizeCount(block);
+  const premios = `${count} ${count === 1 ? 'premio' : 'premios'}`;
+  if (block.modo === 'cinco-a-cinco') return `Sorteo 5 a 5 · ${premios}, de a ${FIVE_BY_FIVE}`;
+  if (block.modo === 'uno-a-uno') return `Sorteo 1 a 1 · ${premios}`;
+  return `Sorteo completo · ${premios}`;
 }
 
-function groupWinnerPrizes(block: BloqueTombola): Array<{ nombre: string; cantidad: number }> {
-  const counts = new Map<string, { nombre: string; cantidad: number }>();
-  for (const premio of block.premios)
-    counts.set(premio.premioId, { nombre: premio.nombre, cantidad: 0 });
-  for (const winner of block.ganadores) {
-    const entry = counts.get(winner.premio.id) ?? { nombre: winner.premio.nombre, cantidad: 0 };
-    entry.cantidad += 1;
-    counts.set(winner.premio.id, entry);
-  }
-  return [...counts.values()].filter((entry) => entry.cantidad > 0);
+/** ¿Hay que anunciar el bloque? Pendiente y sin ganadores (uno a medias ya se anunció). */
+export function needsAnnounce(block: BloqueTombola | undefined): block is BloqueTombola {
+  return !!block && block.estado === 'pendiente' && block.ganadores.length === 0;
 }
 
 /**
@@ -146,37 +140,4 @@ function nextRoundAfter(block: BloqueTombola, result: ResultadoSorteo): TiradaSi
 /** El siguiente bloque pendiente (el que se va a sortear), o `null` si no queda ninguno. */
 export function nextPendingId(data: PantallaTombola): string | null {
   return data.bloques.find((block) => block.estado === 'pendiente')?.id ?? null;
-}
-
-/**
- * Pone la anulación de un sorteo en la pantalla cargada (el bloque vuelve a pendiente, sin
- * ganadores) y recalcula las cifras, sin esperar a volver a pedirla.
- */
-export function applyAnnul(data: PantallaTombola, result: AnulacionSorteo): PantallaTombola {
-  const annulled = data.bloques.find((block) => block.id === result.bloque.id);
-  const count = annulled?.ganadores.length ?? 0;
-  let firstPendingSeen = false;
-  const bloques = data.bloques.map((block): BloqueTombola => {
-    const updated: BloqueTombola =
-      block.id === result.bloque.id
-        ? {
-            ...block,
-            estado: 'pendiente',
-            sorteadoEn: null,
-            siguientePremio: null,
-            siguienteTirada: null,
-            ganadores: [],
-          }
-        : block;
-    const siguiente = updated.estado === 'pendiente' && !firstPendingSeen;
-    if (updated.estado === 'pendiente') firstPendingSeen = true;
-    return { ...updated, siguiente };
-  });
-  return {
-    ...data,
-    bloques,
-    elegibles: result.elegibles,
-    ganadoresTotal: Math.max(0, data.ganadoresTotal - count),
-    premiosPorSortear: data.premiosPorSortear + count,
-  };
 }

@@ -357,12 +357,12 @@ describe('/admin/sorteos/$id/bloques: bloques', () => {
       await openRaffle(sorteo.id);
       const card = blockCards()[0] as HTMLElement;
       expect(card).toHaveTextContent('Sorteado');
-      // Lo único que ofrece es volver a sortear el bloque: sin ✕, sin subir ni bajar.
+      // No ofrece volver a sortear ni ✕ ni subir ni bajar: solo los modos.
       expect(
         within(card)
           .getAllByRole('button')
           .map((button) => button.textContent?.trim()),
-      ).toEqual(['Volver a sortear el bloque', 'Completo', '1 a 1', '5 a 5']);
+      ).toEqual(['Completo', '1 a 1', '5 a 5']);
       expect(within(card).getByTestId('slot-chip')).toHaveAttribute('draggable', 'false');
       const pooled = chipOf(screen.getByTestId('unassigned-zone'), 'Vale de compras');
       fireEvent.dragStart(pooled, { dataTransfer });

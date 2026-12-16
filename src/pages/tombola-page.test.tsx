@@ -13,7 +13,7 @@ import {
   setMockDrawLost,
   setMockElegibles,
 } from '@/mocks/handlers/raffles.handlers';
-import { blockState, currentBlockIs, goToBlock } from '@/test/draw-blocks';
+import { blockState, currentBlockIs, goToBlock, startBlock } from '@/test/draw-blocks';
 import { renderApp } from '@/test/render-app';
 
 const SPACE = { key: ' ', code: 'Space' } as const;
@@ -52,7 +52,7 @@ function setup(options: { estado?: 'borrador' | 'abierto' | 'cerrado'; first?: n
 const winnerRows = () => screen.queryAllByTestId('winner-row');
 
 async function drawUntilReveal(limit = 15000) {
-  press(SPACE);
+  startBlock();
   let elapsed = 0;
   while (!screen.queryByTestId('reveal') && elapsed <= limit) {
     await advance(250);
@@ -83,7 +83,8 @@ describe('/tombola/$sorteoId', () => {
     expect(currentBlockIs(1)).toBe(true);
     expect(blockState(1)).toContain('Siguiente');
     expect(blockState(2)).toContain('Pendiente');
-    expect(screen.getByText(/3 premios para 3 personas · Termo UNO ×3/)).toBeInTheDocument();
+    expect(screen.getByText('Sorteo completo · 3 premios')).toBeInTheDocument();
+    expect(screen.getByTestId('draw-root')).not.toHaveTextContent(/Termo|Smart TV/);
     expect(screen.getByTestId('current-block')).toHaveTextContent('Bloque 1');
     expect(screen.getByRole('button', { name: 'Sortear bloque' })).toBeEnabled();
   });
@@ -92,7 +93,7 @@ describe('/tombola/$sorteoId', () => {
     it('Espacio sortea una sola vez, aunque se presione dos veces', async () => {
       const { sorteo } = setup();
       await openDraw(sorteo.id);
-      press(SPACE);
+      startBlock();
       press(SPACE);
       await advance(500);
       press(SPACE);
@@ -106,7 +107,7 @@ describe('/tombola/$sorteoId', () => {
       seedBlock(sorteo.id, { lugares: [[vale.id, 10]] });
       await openDraw(sorteo.id);
 
-      press(SPACE);
+      startBlock();
       await advance(500); // la respuesta ya llegó: el bombo gira
       expect(winnerRows()).toHaveLength(0);
       expect(screen.queryByTestId('winners')).not.toBeInTheDocument();
@@ -151,7 +152,7 @@ describe('/tombola/$sorteoId', () => {
       try {
         const { sorteo } = setup();
         await openDraw(sorteo.id);
-        press(SPACE);
+        startBlock();
         await advance(300);
         await waitFor(() => expect(winnerRows().length).toBeGreaterThan(0));
         const elapsed = await drawUntilRevealAfterStart();
@@ -164,7 +165,7 @@ describe('/tombola/$sorteoId', () => {
     it('no responde ninguna tecla mientras corre la tómbola', async () => {
       const { sorteo } = setup();
       await openDraw(sorteo.id);
-      press(SPACE);
+      startBlock();
       await advance(1000);
       press({ key: 'ArrowDown' });
       press({ key: 'ArrowRight' });
@@ -208,6 +209,9 @@ describe('/tombola/$sorteoId', () => {
         ['Ana Torres', 'Luis Hernández', 'María López'],
       );
       expect(currentBlockIs(2)).toBe(true);
+      // Al pasar al bloque 2 se anuncia; con Esc se cierra y se puede mirar el bloque 1.
+      expect(screen.getByTestId('block-announce')).toHaveTextContent('Bloque 2');
+      press({ key: 'Escape' });
       expect(blockState(1)).toContain('Sorteado');
       expect(screen.getByTestId('stat-ganadores')).toHaveTextContent('3');
       expect(screen.getByTestId('stat-elegibles')).toHaveTextContent('84');
@@ -293,7 +297,7 @@ describe('/tombola/$sorteoId', () => {
       setMockElegibles(2);
       const { sorteo } = setup();
       await openDraw(sorteo.id);
-      press(SPACE);
+      startBlock();
       const notice = await screen.findByTestId('draw-notice');
       expect(notice).toHaveTextContent('Faltan participantes');
       expect(notice).toHaveTextContent('Hay 3 premios y solo 2 participantes elegibles.');
@@ -311,7 +315,7 @@ describe('/tombola/$sorteoId', () => {
     setMockDrawLost(true);
     const { sorteo } = setup();
     await openDraw(sorteo.id);
-    press(SPACE);
+    startBlock();
     expect(await screen.findByTestId('reveal')).toBeInTheDocument();
     expect(screen.getByTestId('reveal-count')).toHaveTextContent('1 de 3');
     expect(screen.getByTestId('reveal-name')).toHaveTextContent('Ana Torres');

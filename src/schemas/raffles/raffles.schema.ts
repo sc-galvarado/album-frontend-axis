@@ -346,13 +346,7 @@ export const drawResultDataSchema = z.object({
 
 // --- Resultados y volver a sortear (fase 4) ---------------------------------------------------
 // Copia de la sección "Feature 4, fase 4: resultados y volver a sortear" de `docs/api/contratos.md`.
-
-/** `data` de POST /api/bloques/:bloqueId/anular */
-export const annulDataSchema = z.object({
-  bloque: z.object({ id: z.uuid(), numero: z.number().int().min(1) }),
-  /** Los que hay ahora: los ganadores anulados vuelven a ser elegibles. */
-  elegibles: z.number().int().min(0),
-});
+// `POST /api/bloques/:bloqueId/anular` (volver a sortear) se retiró en la feature 6: ya no existe.
 
 /** Un ganador en los resultados: suma la identidad, que sirve para entregar el premio. */
 export const resultWinnerSchema = winnerSchema.extend({ identidad: z.string() });

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { useState, type DragEvent, type ReactNode } from 'react';
 
 import { AddPrizesDialog } from '@/components/sorteos/add-prizes-dialog';
@@ -15,7 +15,6 @@ import { findSlotBlock } from '@/features/raffles/raffle-detail';
 import { pluralize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
-  useAnnulBlockMutation,
   useCreateBlockMutation,
   useDeleteBlockMutation,
   useDeleteSlotMutation,
@@ -136,7 +135,6 @@ export function BlocksWorkspace({
   const createBlock = useCreateBlockMutation(raffleId);
   const deleteBlock = useDeleteBlockMutation(raffleId);
   const reorder = useReorderBlocksMutation(raffleId);
-  const annul = useAnnulBlockMutation(raffleId);
   const setMode = useSetBlockModeMutation(raffleId);
 
   const [dragging, setDragging] = useState<string | null>(null);
@@ -144,10 +142,7 @@ export function BlocksWorkspace({
   const [moving, setMoving] = useState<string | null>(null);
   const [deletingSlot, setDeletingSlot] = useState<string | null>(null);
   const [deletingBlock, setDeletingBlock] = useState<Bloque | null>(null);
-  const [annulling, setAnnulling] = useState<Bloque | null>(null);
   const [addingTo, setAddingTo] = useState<string | null>(null);
-  // Volver a sortear un bloque solo se puede con el sorteo abierto.
-  const canAnnul = detail.sorteo.estado === 'abierto';
 
   const names = new Map(detail.premios.map((premio) => [premio.id, premio.nombre]));
   const order = new Map(detail.premios.map((premio) => [premio.id, premio.orden]));
@@ -305,23 +300,6 @@ export function BlocksWorkspace({
                       >
                         {BLOCK_MODE_LABELS[block.modo]}
                       </span>
-                    )}
-                    {!readOnly && drawn && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="ml-auto min-h-11 md:min-h-9"
-                        disabled={!canAnnul || annul.isPending}
-                        title={
-                          canAnnul
-                            ? 'Anula el sorteo del bloque: se borran sus ganadores'
-                            : 'Abrí el sorteo para volver a sortear el bloque'
-                        }
-                        onClick={() => setAnnulling(block)}
-                      >
-                        <RotateCcw /> Volver a sortear el bloque
-                      </Button>
                     )}
                     {!readOnly && !drawn && (
                       <span className="ml-auto flex items-center gap-1">
@@ -499,18 +477,6 @@ export function BlocksWorkspace({
           const slotId = deletingSlot;
           setDeletingSlot(null);
           if (slotId) deleteSlot.mutate(slotId, { onError: toastApiError });
-        }}
-      />
-      <ConfirmDialog
-        open={annulling !== null}
-        title={`Volver a sortear el Bloque ${annulling?.numero ?? ''}`}
-        description={`¿Volver a sortear el Bloque ${annulling?.numero ?? ''}? Se borran sus ${annulling?.ganadores.length ?? 0} ganadores y vuelven a participar. No queda registro.`}
-        confirmLabel="Volver a sortear"
-        onCancel={() => setAnnulling(null)}
-        onConfirm={() => {
-          const block = annulling;
-          setAnnulling(null);
-          if (block) annul.mutate(block.id, { onError: toastApiError });
         }}
       />
       <ConfirmDialog

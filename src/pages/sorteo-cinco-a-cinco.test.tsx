@@ -17,7 +17,7 @@ import {
   setMockDrawLost,
   setMockElegibles,
 } from '@/mocks/handlers/raffles.handlers';
-import { blockState, goToBlock } from '@/test/draw-blocks';
+import { blockState, goToBlock, startBlock } from '@/test/draw-blocks';
 import { renderApp } from '@/test/render-app';
 
 const SPACE = { key: ' ', code: 'Space' } as const;
@@ -138,7 +138,7 @@ describe('/tombola/$sorteoId con un bloque 5 a 5', () => {
   it('el POST va primero; las filas frenan de arriba a abajo y revelan nombre y premio al frenar', async () => {
     const { sorteo } = setup();
     await openDraw(sorteo.id);
-    press(SPACE);
+    startBlock();
     await waitFor(() => expect(drawRequests).toHaveLength(1));
     await waitFor(() => expect(rowStates()).toEqual(Array(5).fill('spinning')));
     expect(screen.getByTestId('draw-button')).toHaveTextContent('Sorteando…');
@@ -191,7 +191,7 @@ describe('/tombola/$sorteoId con un bloque 5 a 5', () => {
   it('el siguiente Espacio limpia las filas y sortea la tirada corta; la última deja el bloque Sorteado', async () => {
     const { sorteo } = setup();
     await openDraw(sorteo.id);
-    press(SPACE);
+    startBlock();
     await waitFor(() => expect(drawRequests).toHaveLength(1));
     await advance(fiveEndsAt(5, 3, false) + 50);
     await waitFor(() => expect(winnerRows()).toHaveLength(5));
@@ -215,14 +215,15 @@ describe('/tombola/$sorteoId con un bloque 5 a 5', () => {
     await waitFor(() => expect(screen.getByTestId('draw-button')).toHaveTextContent('Sorteado'));
     expect(screen.getByTestId('draw-button')).toBeDisabled();
     expect(screen.getByTestId('current-block-state')).toHaveTextContent('Sorteado');
-    expect(screen.getByTestId('annul-button')).toBeInTheDocument();
+    expect(screen.queryByTestId('annul-button')).not.toBeInTheDocument();
   });
 
   it('con la última tirada a la vista, el siguiente Espacio pasa al siguiente bloque pendiente', async () => {
     const { sorteo } = setup();
     await openDraw(sorteo.id);
     for (let round = 1; round <= 2; round += 1) {
-      press(SPACE);
+      if (round === 1) startBlock();
+      else press(SPACE);
       await waitFor(() => expect(drawRequests).toHaveLength(round));
       await advance(fiveEndsAt(round === 1 ? 5 : 2, 3, false) + 50);
       await waitFor(() => expect(winnerRows()).toHaveLength(round === 1 ? 5 : 7));
@@ -230,6 +231,8 @@ describe('/tombola/$sorteoId con un bloque 5 a 5', () => {
     await waitFor(() => expect(screen.getByTestId('draw-button')).toHaveTextContent('Sorteado'));
     press(SPACE);
     await waitFor(() => expect(screen.getByTestId('current-block')).toHaveTextContent('Bloque 2'));
+    // Al pasar al siguiente bloque se abre el aviso de su turno.
+    expect(screen.getByTestId('block-announce')).toHaveTextContent('Bloque 2');
     // El bloque completo sigue con el bombo.
     expect(screen.queryByTestId('five-by-five')).not.toBeInTheDocument();
     expect(screen.getByTestId('draw-button')).toHaveTextContent('Sortear bloque');
@@ -239,7 +242,7 @@ describe('/tombola/$sorteoId con un bloque 5 a 5', () => {
     const { sorteo } = setup();
     setMockElegibles(4);
     await openDraw(sorteo.id);
-    press(SPACE);
+    startBlock();
     const notice = await screen.findByTestId('draw-notice');
     expect(notice).toHaveTextContent('Faltan participantes');
     expect(notice).toHaveTextContent('Hay 5 premios y solo 4 participantes elegibles.');
@@ -252,7 +255,7 @@ describe('/tombola/$sorteoId con un bloque 5 a 5', () => {
     const { sorteo } = setup();
     await openDraw(sorteo.id);
     setMockDrawLost(true);
-    press(SPACE);
+    startBlock();
     await waitFor(() => expect(rowStates()).toEqual(Array(5).fill('revealed')));
     expect(drawRequests).toHaveLength(1);
     expect(rowDigits(2)).toBe('121');
@@ -273,7 +276,7 @@ describe('/tombola/$sorteoId con un bloque 5 a 5', () => {
     try {
       const { sorteo } = setup();
       await openDraw(sorteo.id);
-      press(SPACE);
+      startBlock();
       await waitFor(() => expect(drawRequests).toHaveLength(1));
       await advance(fiveRevealAt(0, 3, true) + 20);
       expect(rowStates()[0]).toBe('revealed');
@@ -288,27 +291,6 @@ describe('/tombola/$sorteoId con un bloque 5 a 5', () => {
     } finally {
       window.matchMedia = original;
     }
-  });
-
-  it('volver a sortear un 5 a 5 a medias lo anula y vuelve a mostrar la tirada 1', async () => {
-    const { sorteo } = setup();
-    await openDraw(sorteo.id);
-    press(SPACE);
-    await waitFor(() => expect(drawRequests).toHaveLength(1));
-    await advance(fiveEndsAt(5, 3, false) + 50);
-    await waitFor(() => expect(winnerRows()).toHaveLength(5));
-    fireEvent.click(await screen.findByTestId('annul-button'));
-    fireEvent.click(
-      within(await screen.findByTestId('annul-confirm')).getByRole('button', {
-        name: 'Volver a sortear',
-      }),
-    );
-    await waitFor(() => expect(winnerRows()).toHaveLength(0));
-    await waitFor(() =>
-      expect(screen.getByTestId('five-round-label')).toHaveTextContent('Tirada 1 de 2'),
-    );
-    expect(rowStates()).toEqual(Array(5).fill('idle'));
-    expect(screen.getByTestId('draw-button')).toHaveTextContent('Sortear 5');
   });
 
   it('el bloque completo sigue con el bombo y los otros bloques no tienen filas', async () => {

@@ -83,8 +83,9 @@ export function DigitReels({ count, digits, stopped, spinning, size = 'lg' }: Re
 }
 
 /**
- * El centro de la tómbola con un bloque 1 a 1: el premio que se sortea (`Premio 3 de 5`), el
- * rodillo de dígitos y, al frenar el último, el nombre del ganador con su premio.
+ * El centro de la tómbola con un bloque 1 a 1: `Premio 3 de 5` con el ícono de regalo, el rodillo
+ * de dígitos y, al frenar el último, el premio (foto y nombre) junto con el ganador. El premio no
+ * se muestra antes: `prize` llega `null` hasta entonces.
  */
 export function OneByOneStage({
   label,
@@ -97,8 +98,9 @@ export function OneByOneStage({
   note,
   reduced,
 }: ReelsProps & {
-  /** `Premio 3 de 5`; `null` si el bloque ya terminó. */
+  /** `Premio 3 de 5`; `null` si el bloque ya terminó o no tiene premios. */
   label: string | null;
+  /** El premio de la tirada, solo una vez que frenó el rodillo. */
   prize: { nombre: string; fotoUrl: string | null } | null;
   revealed: { nombre: string; premio: string } | null;
   /** Aviso cuando no hay premio que mostrar (`Este bloque ya se sorteó`). */
@@ -111,9 +113,9 @@ export function OneByOneStage({
       className="flex h-full flex-col items-center justify-between gap-6 py-4 group-data-[fluid=true]/stage:gap-3 group-data-[fluid=true]/stage:py-2"
     >
       <div className="flex h-[150px] items-center gap-8 group-data-[fluid=true]/stage:h-auto group-data-[fluid=true]/stage:gap-3">
-        {prize ? (
+        {label ? (
           <>
-            {prize.fotoUrl ? (
+            {prize?.fotoUrl ? (
               <img
                 src={prize.fotoUrl}
                 alt=""
@@ -134,12 +136,14 @@ export function OneByOneStage({
               >
                 {label}
               </div>
-              <div
-                data-testid="one-by-one-prize"
-                className="mt-1 max-w-[700px] text-[52px] leading-tight font-black uppercase group-data-[fluid=true]/stage:text-2xl"
-              >
-                {prize.nombre}
-              </div>
+              {prize && (
+                <div
+                  data-testid="one-by-one-prize"
+                  className="mt-1 max-w-[700px] text-[52px] leading-tight font-black uppercase group-data-[fluid=true]/stage:text-2xl"
+                >
+                  {prize.nombre}
+                </div>
+              )}
             </div>
           </>
         ) : (

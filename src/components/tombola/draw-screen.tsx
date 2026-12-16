@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { LogoUnoBadge } from '@/components/brand/logo-uno';
-import { AnnulConfirm } from '@/components/tombola/annul-confirm';
+import { ANNOUNCE_CANCEL_ATTR, BlockAnnounce } from '@/components/tombola/block-announce';
 import { WinnersPanel } from '@/components/tombola/draw-panels';
 import { Confetti, type ConfettiBurst } from '@/components/tombola/confetti';
 import { FiveByFiveStage, type FiveRowView } from '@/components/tombola/five-by-five-stage';
@@ -11,15 +11,15 @@ import { Kbd, RevealOverlay } from '@/components/tombola/reveal-overlay';
 import { Tombola } from '@/components/tombola/tombola';
 import { getApiErrorInfo } from '@/features/axios/helpers/api-error.helper';
 import {
-  applyAnnul,
   applyDrawResult,
   applyRoundResult,
   blockPrizeCount,
+  blockSummary,
   initialSelection,
   isInProgress,
+  needsAnnounce,
   nextPendingId,
   roundOf,
-  summarizePrizes,
 } from '@/features/raffles/draw-screen';
 import {
   SPIN_MS,
@@ -40,7 +40,7 @@ import { STAGE_HEIGHT, STAGE_WIDTH, useStageScale } from '@/hooks/use-stage-scal
 import { formatNumber } from '@/lib/format';
 import { FIVE_BY_FIVE } from '@/schemas/raffles/raffles.schema';
 import { cn } from '@/lib/utils';
-import { useAnnulBlockMutation, useDrawBlockMutation } from '@/mutation/raffles/raffles.mutation';
+import { useDrawBlockMutation } from '@/mutation/raffles/raffles.mutation';
 import { raffleKeys } from '@/queries/raffles/raffles.queries';
 import type { Ganador, PantallaTombola, ResultadoSorteo } from '@/types/raffles/raffles.type';
 
@@ -145,7 +145,6 @@ export function DrawScreen({
   const raffleId = data.sorteo.id;
   const queryClient = useQueryClient();
   const draw = useDrawBlockMutation(raffleId);
-  const annul = useAnnulBlockMutation(raffleId);
   const reduced = useReducedMotion();
   const { fluid, scale } = useStageScale();
   const root = useRef<HTMLDivElement>(null);
@@ -162,7 +161,9 @@ export function DrawScreen({
   const [fiveShown, setFiveShown] = useState<FiveShown | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lastDrawn, setLastDrawn] = useState<{ numero: number; winners: Ganador[] } | null>(null);
-  const [confirmingAnnul, setConfirmingAnnul] = useState(false);
+  // Los bloques ya anunciados en esta pantalla (al recargar se vuelven a anunciar) y el aviso abierto.
+  const [announced, setAnnounced] = useState<string[]>([]);
+  const [announcing, setAnnouncing] = useState<string | null>(null);
   const [burst, setBurst] = useState<ConfettiBurst | null>(null);
   const [drumRun, setDrumRun] = useState(0);
   const busy = useRef(false);
@@ -178,8 +179,9 @@ export function DrawScreen({
   const nextRound = selected ? roundOf(selected) : null;
   const partial = !!selected && isInProgress(selected);
   const idle = phase.kind === 'idle';
-  const canDraw = idle && open && !!selected && !drawn && prizeCount > 0 && !confirmingAnnul;
-  const canAnnul = idle && open && (drawn || partial) && !confirmingAnnul;
+  const canDraw = idle && open && !!selected && !drawn && prizeCount > 0;
+  const announceOpen =
+    announcing !== null && announcing === selected?.id && idle && open && needsAnnounce(selected);
 
   const confetti = useCallback(
     (count: number, origin?: ConfettiBurst['origin']) => {
@@ -194,6 +196,24 @@ export function DrawScreen({
     setSelectedId(id);
     setNotice(null);
   }, []);
+
+  /** Abre el aviso `Bloque N en turno` y deja el bloque anunciado. */
+  const announce = useCallback((id: string) => {
+    setAnnounced((current) => (current.includes(id) ? current : [...current, id]));
+    setAnnouncing(id);
+  }, []);
+
+  /** Pasa solo a otro bloque (el siguiente pendiente): se elige y, si es nuevo, se anuncia. */
+  const advanceTo = useCallback(
+    (source: PantallaTombola, id: string) => {
+      select(id);
+      const block = source.bloques.find((item) => item.id === id);
+      if (source.sorteo.estado === 'abierto' && needsAnnounce(block) && !announced.includes(id)) {
+        announce(id);
+      }
+    },
+    [announce, announced, select],
+  );
 
   const moveSelection = useCallback(
     (delta: number) => {
@@ -301,19 +321,13 @@ export function DrawScreen({
             winner,
             terminado: response.terminado === true,
             count,
-            prize: upcoming
-              ? {
-                  nombre: upcoming.premio.nombre,
-                  fotoUrl: upcoming.premio.fotoUrl,
-                  numero: upcoming.numero,
-                  total: upcoming.total,
-                }
-              : {
-                  nombre: winner.premio.nombre,
-                  fotoUrl: winner.premio.fotoUrl,
-                  numero: winner.orden,
-                  total: previousWinners + (response.restantes ?? 0) + 1,
-                },
+            // El nombre y la foto del premio salen del ganador y no se muestran hasta que frena el rodillo.
+            prize: {
+              nombre: winner.premio.nombre,
+              fotoUrl: winner.premio.fotoUrl,
+              numero: upcoming?.numero ?? winner.orden,
+              total: upcoming?.total ?? previousWinners + (response.restantes ?? 0) + 1,
+            },
           });
           return;
         }
@@ -485,38 +499,15 @@ export function DrawScreen({
     }
     result.current = null;
     setLastDrawn({ numero: phase.numero, winners: phase.winners });
-    setSelectedId(nextPendingId(next) ?? phase.blockId);
+    const upNext = nextPendingId(next);
+    if (upNext) advanceTo(next, upNext);
+    else setSelectedId(phase.blockId);
     setPhase({ kind: 'idle' });
     setOut(0);
     setDrumRun((value) => value + 1);
     busy.current = false;
     void onReload();
-  }, [data, onReload, phase, queryClient, raffleId]);
-
-  /** Volver a sortear el bloque: el backend anula el bloque completo; queda pendiente y elegido. */
-  const confirmAnnul = useCallback(() => {
-    if (!selected || annul.isPending) return;
-    const blockId = selected.id;
-    const numero = selected.numero;
-    annul.mutate(blockId, {
-      onSuccess: (response) => {
-        queryClient.setQueryData(raffleKeys.draw(raffleId), applyAnnul(data, response));
-        setLastDrawn((current) => (current?.numero === numero ? null : current));
-        setSelectedId(blockId);
-        setShown((current) => (current?.blockId === blockId ? null : current));
-        setFiveShown((current) => (current?.blockId === blockId ? null : current));
-        setNotice(null);
-        setConfirmingAnnul(false);
-        void onReload();
-      },
-      onError: (error) => {
-        const info = getApiErrorInfo(error);
-        setConfirmingAnnul(false);
-        setNotice({ title: info.title, message: info.message });
-        void onReload();
-      },
-    });
-  }, [annul, data, onReload, queryClient, raffleId, selected]);
+  }, [advanceTo, data, onReload, phase, queryClient, raffleId]);
 
   const step = useCallback(
     (delta: 1 | -1) => {
@@ -533,18 +524,57 @@ export function DrawScreen({
     [closeReveal, confetti, phase],
   );
 
-  // Con la última tirada 5 a 5 ya a la vista, el siguiente Espacio pasa al siguiente bloque pendiente.
-  const finishedFive = !!selected && drawn && fiveShown?.blockId === selected.id;
+  // Con la última tirada 1 a 1 o 5 a 5 ya a la vista, el siguiente Espacio pasa al siguiente bloque pendiente.
+  const finishedBlock =
+    !!selected && drawn && (fiveShown?.blockId === selected.id || shown?.blockId === selected.id);
   const goNext = useCallback(() => {
     const next = nextPendingId(data);
-    if (next && next !== selected?.id) select(next);
-  }, [data, select, selected?.id]);
+    if (next && next !== selected?.id) advanceTo(data, next);
+  }, [advanceTo, data, selected?.id]);
+
+  /** SORTEAR: un bloque nuevo que todavía no se anunció abre el aviso en lugar de sortear. */
+  const requestDraw = useCallback(() => {
+    if (busy.current || !canDraw || !selected) return;
+    if (needsAnnounce(selected) && !announced.includes(selected.id)) {
+      announce(selected.id);
+      return;
+    }
+    startDraw();
+  }, [announce, announced, canDraw, selected, startDraw]);
+
+  const confirmAnnounce = useCallback(() => {
+    setAnnouncing(null);
+    startDraw();
+  }, [startDraw]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
-      if (confirmingAnnul) return; // la confirmación maneja su propio teclado
       const key = event.key;
+      if (announceOpen) {
+        // El aviso del bloque en turno: Espacio y Enter sortean, Esc cierra y nada más hace nada.
+        if (key === 'Escape') {
+          event.preventDefault();
+          setAnnouncing(null);
+        } else if (FORWARD_KEYS.has(key) && (key === ' ' || key === 'Enter')) {
+          event.preventDefault();
+          if (event.repeat) return;
+          if (
+            event.target instanceof Element &&
+            event.target.closest(`[${ANNOUNCE_CANCEL_ATTR}]`)
+          ) {
+            setAnnouncing(null);
+          } else {
+            confirmAnnounce();
+          }
+        } else if (
+          key !== 'Tab' &&
+          (BACK_KEYS.has(key) || FORWARD_KEYS.has(key) || key.startsWith('Arrow'))
+        ) {
+          event.preventDefault();
+        }
+        return;
+      }
       const known =
         FORWARD_KEYS.has(key) ||
         BACK_KEYS.has(key) ||
@@ -569,13 +599,13 @@ export function DrawScreen({
       else if (key === 'ArrowUp') moveSelection(-1);
       else if (key === 'ArrowDown') moveSelection(1);
       else if (FORWARD_KEYS.has(key) && !event.repeat) {
-        if (finishedFive) goNext();
-        else startDraw();
+        if (finishedBlock) goNext();
+        else requestDraw();
       }
     };
     // El Espacio de un botón enfocado hace click al soltarse: se evita para no sortear dos veces.
     const onKeyUp = (event: KeyboardEvent) => {
-      if (event.key === ' ' && !isTyping(event.target) && !confirmingAnnul) event.preventDefault();
+      if (event.key === ' ' && !isTyping(event.target)) event.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -583,7 +613,17 @@ export function DrawScreen({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [confirmingAnnul, finishedFive, fullscreen, goNext, moveSelection, phase, startDraw, step]);
+  }, [
+    announceOpen,
+    confirmAnnounce,
+    finishedBlock,
+    fullscreen,
+    goNext,
+    moveSelection,
+    phase,
+    requestDraw,
+    step,
+  ]);
 
   // Qué se ve en la lista de ganadores.
   let winners: Ganador[] = [];
@@ -662,15 +702,13 @@ export function DrawScreen({
   const reelsWinner = reelsPhase?.winner ?? shownHere?.winner ?? null;
   const reelsPrize = reelsPhase?.prize ?? shownHere?.prize ?? null;
   const upcoming = selected?.siguientePremio ?? null;
-  const upcomingPrize: OneByOnePrize | null = upcoming
-    ? {
-        nombre: upcoming.premio.nombre,
-        fotoUrl: upcoming.premio.fotoUrl,
-        numero: upcoming.numero,
-        total: upcoming.total,
-      }
-    : null;
-  const stagePrize = reelsPrize ?? upcomingPrize;
+  // Antes de girar y mientras gira solo se ve `Premio 3 de 10`; el premio aparece al frenar.
+  const stageLabel = reelsPrize
+    ? `Premio ${reelsPrize.numero} de ${reelsPrize.total}`
+    : upcoming
+      ? `Premio ${upcoming.numero} de ${upcoming.total}`
+      : null;
+  const stagePrize = shownHere && !reelsPhase ? shownHere.prize : null;
 
   // Bloque 5 a 5: una fila de rodillos por ganador de la tirada, sin premios hasta que frenan.
   const fivePhase = phase.kind === 'five' ? phase : null;
@@ -800,11 +838,7 @@ export function DrawScreen({
                     (drawn
                       ? 'Este bloque ya se sorteó'
                       : prizeCount > 0
-                        ? fiveByFive
-                          ? `Sorteo 5 a 5 · ${prizeCount} premios, de a 5`
-                          : oneByOne
-                            ? `Sorteo 1 a 1 · ${prizeCount} premios, uno por tirada · ${summarizePrizes(selected)}`
-                            : `${prizeCount} premios para ${prizeCount} personas · ${summarizePrizes(selected)}`
+                        ? `${blockSummary(selected)}${oneByOne ? ', uno por tirada' : ''}`
                         : '')}
                 </div>
               </div>
@@ -825,7 +859,7 @@ export function DrawScreen({
                   />
                 ) : oneByOne ? (
                   <OneByOneStage
-                    label={stagePrize ? `Premio ${stagePrize.numero} de ${stagePrize.total}` : null}
+                    label={stageLabel}
                     prize={stagePrize}
                     count={reelsCount}
                     digits={reelsWinner ? ticketDigits(reelsWinner.boleto, reelsCount) : null}
@@ -884,7 +918,7 @@ export function DrawScreen({
                     disabled={!canDraw}
                     onClick={(event) => {
                       event.currentTarget.blur();
-                      startDraw();
+                      requestDraw();
                     }}
                     className="h-[92px] rounded-full bg-primary px-14 text-[34px] font-black tracking-widest text-primary-foreground uppercase shadow-[0_10px_0_rgba(0,0,0,.28),0_18px_30px_rgba(0,0,0,.35)] outline-none focus-visible:ring-4 focus-visible:ring-ring active:translate-y-1.5 disabled:cursor-not-allowed disabled:opacity-60 disabled:grayscale group-data-[fluid=true]/stage:h-16 group-data-[fluid=true]/stage:w-full group-data-[fluid=true]/stage:px-0 group-data-[fluid=true]/stage:text-[22px]"
                   >
@@ -899,20 +933,6 @@ export function DrawScreen({
                     </span>
                   )}
                 </div>
-                {(drawn || partial) && (
-                  <button
-                    type="button"
-                    data-testid="annul-button"
-                    disabled={!canAnnul}
-                    onClick={(event) => {
-                      event.currentTarget.blur();
-                      setConfirmingAnnul(true);
-                    }}
-                    className="h-14 rounded-full border-2 border-brand-foreground px-10 text-[22px] font-bold text-brand-foreground outline-none hover:bg-white/10 focus-visible:ring-4 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 group-data-[fluid=true]/stage:h-12 group-data-[fluid=true]/stage:w-full group-data-[fluid=true]/stage:px-0 group-data-[fluid=true]/stage:text-base"
-                  >
-                    Volver a sortear el bloque
-                  </button>
-                )}
               </div>
             </main>
 
@@ -944,13 +964,13 @@ export function DrawScreen({
             />
           )}
           <Confetti burst={burst} />
-          {confirmingAnnul && selected && (
-            <AnnulConfirm
+          {announceOpen && selected && (
+            <BlockAnnounce
               numero={selected.numero}
-              ganadores={selected.ganadores.length}
-              busy={annul.isPending}
-              onConfirm={confirmAnnul}
-              onCancel={() => setConfirmingAnnul(false)}
+              summary={blockSummary(selected)}
+              reduced={reduced}
+              onConfirm={confirmAnnounce}
+              onCancel={() => setAnnouncing(null)}
             />
           )}
         </div>

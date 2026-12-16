@@ -23,3 +23,12 @@ export function blockState(n: number): string {
   goToBlock(before);
   return text;
 }
+
+/**
+ * Empieza un bloque nuevo: SORTEAR abre el aviso `Bloque N en turno` y `Sortear Bloque N` sortea.
+ * Con el bloque ya anunciado (o a medias) un `Espacio` común sortea directo.
+ */
+export function startBlock(): void {
+  fireEvent.keyDown(window, { key: ' ', code: 'Space' });
+  fireEvent.click(screen.getByTestId('block-announce-confirm'));
+}

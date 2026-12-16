@@ -1,10 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { setMockSession } from '@/mocks/handlers/auth.handlers';
 import { MOCK_EVENT_ID } from '@/mocks/handlers/event-participants.handlers';
-import { annulRequests, seedBlock, seedPrize, seedRaffle } from '@/mocks/handlers/raffles.handlers';
+import { seedBlock, seedPrize, seedRaffle } from '@/mocks/handlers/raffles.handlers';
 import { renderApp } from '@/test/render-app';
 
 describe('/admin/sorteos/$id/bloques: tómbola (fase 3)', () => {
@@ -50,7 +49,7 @@ describe('/admin/sorteos/$id/bloques: tómbola (fase 3)', () => {
   });
 });
 
-describe('/admin/sorteos/$id/bloques: volver a sortear y resultados (fase 4)', () => {
+describe('/admin/sorteos/$id/bloques: resultados y sin volver a sortear', () => {
   beforeEach(() => setMockSession(true));
 
   function setup(estado: 'borrador' | 'abierto' = 'abierto') {
@@ -68,46 +67,17 @@ describe('/admin/sorteos/$id/bloques: volver a sortear y resultados (fase 4)', (
     return { sorteo, block };
   }
 
-  it('Volver a sortear el bloque pide confirmación y el bloque vuelve a verse pendiente con sus chips', async () => {
-    const { sorteo, block } = setup();
-    const user = userEvent.setup();
-    renderApp(`/admin/sorteos/${sorteo.id}/bloques`);
-    await screen.findByTestId('prize-inventory');
-    const [drawn] = await screen.findAllByTestId('block-card');
-    expect(drawn as HTMLElement).toHaveTextContent('Sorteado');
-
-    await user.click(
-      within(drawn as HTMLElement).getByRole('button', { name: /Volver a sortear el bloque/ }),
-    );
-    const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent('¿Volver a sortear el Bloque 1?');
-    expect(dialog).toHaveTextContent(
-      'Se borran sus 2 ganadores y vuelven a participar. No queda registro.',
-    );
-    await user.click(within(dialog).getByRole('button', { name: 'Volver a sortear' }));
-
-    await waitFor(() => expect(annulRequests).toEqual([block.id]));
-    await waitFor(() => {
-      const [first] = screen.getAllByTestId('block-card');
-      expect(first).toHaveAttribute('data-state', 'pendiente');
-    });
-    const [first] = screen.getAllByTestId('block-card');
-    expect(
-      within(first as HTMLElement)
-        .getAllByTestId('slot-chip')
-        .map((chip) => chip.textContent),
-    ).toEqual(['Smart TV', 'Vale de compras']);
-  });
-
-  it('con el sorteo en borrador, Volver a sortear el bloque está deshabilitado', async () => {
-    const { sorteo } = setup('borrador');
-    renderApp(`/admin/sorteos/${sorteo.id}/bloques`);
-    await screen.findByTestId('prize-inventory');
-    const [drawn] = await screen.findAllByTestId('block-card');
-    expect(
-      within(drawn as HTMLElement).getByRole('button', { name: /Volver a sortear el bloque/ }),
-    ).toBeDisabled();
-  });
+  it.each(['abierto', 'borrador'] as const)(
+    'un bloque sorteado no ofrece volver a sortear (sorteo %s)',
+    async (estado) => {
+      const { sorteo } = setup(estado);
+      renderApp(`/admin/sorteos/${sorteo.id}/bloques`);
+      await screen.findByTestId('prize-inventory');
+      const [drawn] = await screen.findAllByTestId('block-card');
+      expect(drawn as HTMLElement).toHaveTextContent('Sorteado');
+      expect(screen.queryByRole('button', { name: /Volver a sortear/ })).not.toBeInTheDocument();
+    },
+  );
 
   it('el botón Resultados lleva a /admin/sorteos/<id>/resultados', async () => {
     const { sorteo } = setup();

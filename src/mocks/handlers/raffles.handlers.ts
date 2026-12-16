@@ -130,7 +130,6 @@ export function resetRafflesMock(): void {
   blockRequests.length = 0;
   winners = [];
   drawRequests.length = 0;
-  annulRequests.length = 0;
   drawLost = false;
 }
 
@@ -1233,50 +1232,6 @@ export function seedDrawnBlock(
 
 // --- Resultados y volver a sortear (fase 4) ------------------------------------------------
 
-export const annulRequests: string[] = [];
-
-export const annulBlockHandler = http.post('/api/bloques/:bloqueId/anular', ({ params }) => {
-  if (!sessionOpen) return unauthorized();
-  const block = blocks.find((item) => item.id === String(params.bloqueId));
-  const raffle = block && getMockRaffle(block.raffleId);
-  if (!block || !raffle) {
-    return HttpResponse.json(
-      {
-        message: 'Puede que lo hayan eliminado. Actualizá la lista.',
-        data: null,
-        title: 'Bloque no encontrado',
-        success: false,
-        statusCode: 404,
-      },
-      { status: 404, headers },
-    );
-  }
-  annulRequests.push(block.id);
-  if (raffle.estado !== 'abierto')
-    return conflict('El sorteo no está abierto', 'Abrilo para sortear.');
-  if (block.estado !== 'sorteado' && !winners.some((item) => item.blockId === block.id))
-    return conflict(
-      'El bloque no está sorteado',
-      'Solo se puede volver a sortear un bloque sorteado.',
-    );
-  const own = winnersOf(block);
-  winners = winners.filter((item) => item.blockId !== block.id);
-  block.estado = 'pendiente';
-  elegibles += own.length;
-  return ok(
-    200,
-    'Sorteo anulado',
-    `Anulamos el sorteo del bloque ${blocksOf(raffle.id).findIndex((item) => item.id === block.id) + 1}.`,
-    {
-      bloque: {
-        id: block.id,
-        numero: blocksOf(raffle.id).findIndex((item) => item.id === block.id) + 1,
-      },
-      elegibles,
-    },
-  );
-});
-
 function toResults(raffle: MockRaffle) {
   const event = getEventMock(raffle.eventoId);
   const own = blocksOf(raffle.id);
@@ -1597,7 +1552,6 @@ export const importPrizesHandler = http.post(
 export const rafflesHandlers = [
   setBlockModeHandler,
   importPrizesHandler,
-  annulBlockHandler,
   getResultsHandler,
   getResultsCsvHandler,
   getEventWinnersHandler,

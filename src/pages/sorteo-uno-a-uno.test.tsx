@@ -15,7 +15,7 @@ import {
   setMockDrawLost,
   setMockElegibles,
 } from '@/mocks/handlers/raffles.handlers';
-import { blockState } from '@/test/draw-blocks';
+import { blockState, startBlock } from '@/test/draw-blocks';
 import { renderApp } from '@/test/render-app';
 
 const SPACE = { key: ' ', code: 'Space' } as const;
@@ -140,7 +140,7 @@ describe('panel: selector de modo', () => {
     expect(card).toHaveTextContent('El sorteo está cerrado');
   });
 
-  it('un bloque a medias muestra "En curso · 2 de 3", está bloqueado y deja volver a sortear', async () => {
+  it('un bloque a medias muestra "En curso · 2 de 3", está bloqueado y no deja volver a sortear', async () => {
     const { sorteo, one } = setup({ progress: 2 });
     renderApp(`/admin/sorteos/${sorteo.id}/bloques`);
     const [card, other] = await screen.findAllByTestId('block-card');
@@ -155,9 +155,7 @@ describe('panel: selector de modo', () => {
     ).toBe(true);
     expect(card).toHaveTextContent('El bloque ya empezó a sortearse');
     expect(within(card as HTMLElement).getAllByTestId('slot-chip')).toHaveLength(2);
-    expect(
-      within(card as HTMLElement).getByRole('button', { name: /Volver a sortear el bloque/ }),
-    ).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Volver a sortear/ })).not.toBeInTheDocument();
     expect(
       within(card as HTMLElement).queryByRole('button', { name: /Eliminar bloque/ }),
     ).not.toBeInTheDocument();
@@ -181,7 +179,8 @@ describe('/tombola/$sorteoId con un bloque 1 a 1', () => {
     const { sorteo } = setup();
     await openDraw(sorteo.id);
     expect(screen.getByTestId('one-by-one-label')).toHaveTextContent('Premio 1 de 3');
-    expect(screen.getByTestId('one-by-one-prize')).toHaveTextContent('Termo UNO');
+    expect(screen.queryByTestId('one-by-one-prize')).not.toBeInTheDocument();
+    expect(screen.getByTestId('draw-root')).not.toHaveTextContent('Termo UNO');
     expect(screen.getByTestId('draw-button')).toHaveTextContent('Sortear premio');
     expect(screen.getAllByTestId('reel')).toHaveLength(3);
   });
@@ -189,13 +188,17 @@ describe('/tombola/$sorteoId con un bloque 1 a 1', () => {
   it('el POST va primero; los rodillos frenan de izquierda a derecha en el boleto ganador', async () => {
     const { sorteo } = setup();
     await openDraw(sorteo.id);
-    press(SPACE);
+    startBlock();
     await waitFor(() => expect(drawRequests).toHaveLength(1));
     await waitFor(() =>
       expect(screen.getAllByTestId('reel')[0]).toHaveAttribute('data-state', 'spinning'),
     );
     expect(winnerRows()).toHaveLength(0);
     expect(screen.queryByTestId('one-by-one-winner')).not.toBeInTheDocument();
+    // Girando solo se ve `Premio 1 de 3`: ni la foto ni el nombre del premio.
+    expect(screen.getByTestId('one-by-one-label')).toHaveTextContent('Premio 1 de 3');
+    expect(screen.queryByTestId('one-by-one-prize')).not.toBeInTheDocument();
+    expect(screen.getByTestId('draw-root')).not.toHaveTextContent('Termo UNO');
 
     // Frena el primero (el del centenar) y los otros siguen girando.
     await advance(reelStopAt(0, 3, false) + 20);
@@ -212,6 +215,7 @@ describe('/tombola/$sorteoId con un bloque 1 a 1', () => {
     expect(reelStopAt(2, 3, false)).toBe(REEL_TOTAL_MS);
     expect(screen.getByTestId('one-by-one-winner')).toHaveTextContent('Ana Torres');
     expect(screen.getByTestId('one-by-one-winner')).toHaveTextContent('Termo UNO');
+    expect(screen.getByTestId('one-by-one-prize')).toHaveTextContent('Termo UNO');
     await waitFor(() => expect(winnerRows()).toHaveLength(1));
     expect(screen.getByTestId('draw-button')).toHaveTextContent('Sortear premio');
   });
@@ -220,7 +224,8 @@ describe('/tombola/$sorteoId con un bloque 1 a 1', () => {
     const { sorteo } = setup();
     await openDraw(sorteo.id);
     for (let index = 0; index < 3; index += 1) {
-      press(SPACE);
+      if (index === 0) startBlock();
+      else press(SPACE);
       await waitFor(() => expect(drawRequests).toHaveLength(index + 1));
       await advance(reelsEndAt(3, false) + 50);
       await waitFor(() => expect(winnerRows()).toHaveLength(index + 1));
@@ -230,7 +235,7 @@ describe('/tombola/$sorteoId con un bloque 1 a 1', () => {
     await waitFor(() => expect(blockState(1)).toContain('Sorteado'));
     expect(screen.getByTestId('draw-button')).toBeDisabled();
     expect(screen.getByTestId('draw-button')).toHaveTextContent('Sorteado');
-    expect(screen.getByTestId('annul-button')).toBeInTheDocument();
+    expect(screen.queryByTestId('annul-button')).not.toBeInTheDocument();
   });
 
   it('el siguiente Espacio muestra "Premio 2 de 3" antes de girar', async () => {
@@ -245,7 +250,7 @@ describe('/tombola/$sorteoId con un bloque 1 a 1', () => {
     const { sorteo } = setup();
     setMockElegibles(0);
     await openDraw(sorteo.id);
-    press(SPACE);
+    startBlock();
     const notice = await screen.findByTestId('draw-notice');
     expect(notice).toHaveTextContent('No quedan participantes elegibles.');
     expect(screen.getAllByTestId('reel').every((reel) => reel.dataset.state === 'idle')).toBe(true);
@@ -256,7 +261,7 @@ describe('/tombola/$sorteoId con un bloque 1 a 1', () => {
     const { sorteo } = setup();
     await openDraw(sorteo.id);
     setMockDrawLost(true);
-    press(SPACE);
+    startBlock();
     await waitFor(() =>
       expect(screen.getByTestId('one-by-one-winner')).toHaveTextContent('Ana Torres'),
     );
@@ -274,7 +279,7 @@ describe('/tombola/$sorteoId con un bloque 1 a 1', () => {
     try {
       const { sorteo } = setup();
       await openDraw(sorteo.id);
-      press(SPACE);
+      startBlock();
       await waitFor(() => expect(screen.getByTestId('one-by-one-winner')).toBeInTheDocument());
       expect(screen.getAllByTestId('reel').some((reel) => reel.dataset.state === 'spinning')).toBe(
         false,
