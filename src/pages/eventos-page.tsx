@@ -6,21 +6,26 @@ import {
   DeleteEventDialog,
   EventFormDialog,
   EventQrDialog,
+  FinalizeEventDialog,
 } from '@/components/eventos/event-dialogs';
 import { EventList, EventListSkeleton } from '@/components/eventos/event-list';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { getApiErrorInfo } from '@/features/axios/helpers/api-error.helper';
+import { toastApiError } from '@/features/tanstack-query/query-client';
+import { useReopenEventMutation } from '@/mutation/events/events.mutation';
 import { eventsListOptions } from '@/queries/events/events.queries';
 import type { Evento } from '@/types/events/events.type';
 
-/** `/admin/eventos`: lista (cuadrícula de tarjetas), crear, editar, QR y eliminar. */
+/** `/admin/eventos`: lista (cuadrícula de tarjetas), crear, editar, QR, finalizar o reabrir y eliminar. */
 export function EventosPage() {
   const query = useQuery(eventsListOptions());
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Evento | null>(null);
   const [qrFor, setQrFor] = useState<Evento | null>(null);
   const [deleting, setDeleting] = useState<Evento | null>(null);
+  const [finalizing, setFinalizing] = useState<Evento | null>(null);
+  const reopen = useReopenEventMutation();
 
   const eventos = query.data?.eventos ?? [];
 
@@ -48,7 +53,14 @@ export function EventosPage() {
     );
   } else {
     content = (
-      <EventList eventos={eventos} onQr={setQrFor} onEdit={setEditing} onDelete={setDeleting} />
+      <EventList
+        eventos={eventos}
+        onQr={setQrFor}
+        onEdit={setEditing}
+        onDelete={setDeleting}
+        onFinalize={setFinalizing}
+        onReopen={(evento) => reopen.mutate(evento.id, { onError: toastApiError })}
+      />
     );
   }
 
@@ -72,6 +84,7 @@ export function EventosPage() {
         }}
       />
       <EventQrDialog evento={qrFor} onClose={() => setQrFor(null)} />
+      <FinalizeEventDialog evento={finalizing} onClose={() => setFinalizing(null)} />
       <DeleteEventDialog evento={deleting} onClose={() => setDeleting(null)} />
     </section>
   );

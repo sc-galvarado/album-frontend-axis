@@ -23,6 +23,7 @@ import { copyToClipboard } from '@/lib/clipboard';
 import {
   useCreateEventMutation,
   useDeleteEventMutation,
+  useFinalizeEventMutation,
   useDownloadQrMutation,
   useUpdateEventMutation,
 } from '@/mutation/events/events.mutation';
@@ -167,6 +168,56 @@ export function EventQrDialog({ evento, onClose }: { evento: Evento | null; onCl
     >
       {evento && <QrBody key={evento.id} evento={evento} />}
     </ResponsiveModal>
+  );
+}
+
+/**
+ * Finalizar un evento: pide confirmar. Después de finalizar ya no se suben fotos; el álbum, la
+ * presentación y los sorteos siguen. Se puede reabrir.
+ */
+export function FinalizeEventDialog({
+  evento,
+  onClose,
+}: {
+  evento: Evento | null;
+  onClose: () => void;
+}) {
+  const finalize = useFinalizeEventMutation();
+
+  const confirm = async () => {
+    if (!evento) return;
+    try {
+      await finalize.mutateAsync(evento.id);
+    } catch (error) {
+      toastApiError(error);
+    }
+    onClose();
+  };
+
+  return (
+    <AlertDialog open={evento !== null} onOpenChange={(open) => !open && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>¿Finalizar {evento?.name}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Ya no se van a poder subir fotos. El álbum, la presentación y los sorteos siguen
+            funcionando. Lo podés reabrir cuando quieras.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={finalize.isPending}
+            onClick={(event) => {
+              event.preventDefault();
+              void confirm();
+            }}
+          >
+            Finalizar evento
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

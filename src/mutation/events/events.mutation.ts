@@ -2,7 +2,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { eventKeys } from '@/queries/events/events.queries';
-import { create, downloadQr, remove, update } from '@/services/events/events.service';
+import {
+  create,
+  downloadQr,
+  finalize,
+  remove,
+  reopen,
+  update,
+  type EventoChange,
+} from '@/services/events/events.service';
 import type { EventoBody, QrFormat } from '@/types/events/events.type';
 
 /**
@@ -40,6 +48,32 @@ export function useUpdateEventMutation() {
     // Un 404 (lo eliminaron) también refresca la lista.
     onError: () => invalidate(),
   });
+}
+
+/**
+ * Finalizar o reabrir un evento: toast con el título y el mensaje de la API y se refresca la lista
+ * y el evento (el panel de moderación lo lee por id).
+ */
+function useChangeEventMutation(action: (id: string) => Promise<EventoChange>) {
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidateEvents();
+  return useMutation({
+    mutationFn: (id: string) => action(id),
+    onSuccess: async ({ title, message }) => {
+      toast.success(title, { description: message });
+      await queryClient.invalidateQueries({ queryKey: eventKeys.all });
+    },
+    // Un 404 (lo eliminaron) también refresca la lista.
+    onError: () => invalidate(),
+  });
+}
+
+export function useFinalizeEventMutation() {
+  return useChangeEventMutation(finalize);
+}
+
+export function useReopenEventMutation() {
+  return useChangeEventMutation(reopen);
 }
 
 export function useDeleteEventMutation() {

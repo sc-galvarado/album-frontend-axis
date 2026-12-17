@@ -4,6 +4,7 @@ import { Images, RotateCw } from 'lucide-react';
 import { useEffect } from 'react';
 
 import { LogoUnoBadge } from '@/components/brand/logo-uno';
+import { FinalizedChip } from '@/components/evento/finalized-chip';
 import { GlassCard } from '@/components/registro/glass-card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -133,6 +134,7 @@ function EventRow({ evento, today }: { evento: EventoParticipante; today: string
       <span className="sr-only">{formatDate(evento.eventDate)}</span>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <span className="text-sm leading-snug font-bold break-words">{evento.name}</span>
+        {evento.finalizadoEn && <FinalizedChip finalizadoEn={evento.finalizadoEn} />}
         {isToday && (
           <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] leading-none font-bold text-primary-foreground">
             Hoy

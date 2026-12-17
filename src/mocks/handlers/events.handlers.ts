@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 
 import { slugify } from '@/lib/event-slug';
+import { setEventFinalizedMock } from '@/mocks/handlers/participants.handlers';
 import { eventoBodySchema, eventoPatchBodySchema } from '@/schemas/events/events.schema';
 import type { Evento } from '@/types/events/events.type';
 
@@ -47,6 +48,7 @@ function evento(
     url: `${BASE_URL}/evento/${slug}`,
     createdAt: NOW,
     updatedAt: NOW,
+    finalizadoEn: null,
   };
 }
 
@@ -164,6 +166,7 @@ export const createEventHandler = http.post('/api/eventos', async ({ request }) 
     url: `${BASE_URL}/evento/${slug}`,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
+    finalizadoEn: null,
   };
   eventos = [...eventos, created];
   return ok(201, 'Evento creado', 'Evento creado.', { evento: created });
@@ -217,6 +220,33 @@ export const deleteEventHandler = http.delete('/api/eventos/:id', ({ params }) =
   return ok(200, 'Evento eliminado', 'Evento eliminado.', null);
 });
 
+/** Finaliza (`finalizadoEn` con la fecha) o reabre (`null`) un evento; el mock del participante lo sigue. */
+function changeFinalized(id: unknown, finalize: boolean) {
+  if (!sessionOpen) return unauthorized();
+  const found = eventos.find((item) => item.id === id);
+  if (!found) return notFound();
+  const updated: Evento = {
+    ...found,
+    finalizadoEn: finalize ? new Date().toISOString() : null,
+    updatedAt: new Date().toISOString(),
+  };
+  eventos = eventos.map((item) => (item.id === found.id ? updated : item));
+  setEventFinalizedMock(found.slug, updated.finalizadoEn);
+  return finalize
+    ? ok(200, 'Evento finalizado', 'Ya no se pueden subir fotos.', {
+        evento: updated,
+      })
+    : ok(200, 'Evento reabierto', 'Ya se pueden subir fotos otra vez.', { evento: updated });
+}
+
+export const finalizeEventHandler = http.post('/api/eventos/:id/finalizar', ({ params }) =>
+  changeFinalized(params.id, true),
+);
+
+export const reopenEventHandler = http.post('/api/eventos/:id/reabrir', ({ params }) =>
+  changeFinalized(params.id, false),
+);
+
 export const eventQrHandler = http.get('/api/eventos/:id/qr', ({ params, request }) => {
   if (!sessionOpen) return unauthorized();
   const found = eventos.find((item) => item.id === params.id);
@@ -250,5 +280,7 @@ export const eventsHandlers = [
   getEventHandler,
   updateEventHandler,
   deleteEventHandler,
+  finalizeEventHandler,
+  reopenEventHandler,
   eventQrHandler,
 ];

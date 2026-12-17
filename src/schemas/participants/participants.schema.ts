@@ -72,6 +72,8 @@ export const eventoParticipanteSchema = z.object({
   eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   /** `ticket_number` de la persona en este evento. */
   boleto: z.number().int().min(1),
+  /** Cuándo se finalizó el evento (ya no se suben fotos); `null` si está abierto. */
+  finalizadoEn: z.iso.datetime().nullable().default(null),
 });
 
 /** `data` de GET /api/participantes/me/eventos (del más reciente al más viejo). */

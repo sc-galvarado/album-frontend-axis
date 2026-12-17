@@ -9,6 +9,7 @@ import {
   PhotoModerationList,
   PhotoModerationSkeleton,
 } from '@/components/fotos/photo-moderation-list';
+import { FinalizedChip } from '@/components/evento/finalized-chip';
 import { LiveIndicator } from '@/components/evento/live-indicator';
 import { NewPhotosPill } from '@/components/evento/new-photos-pill';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -251,7 +252,10 @@ function Moderation({ evento }: { evento: Evento }) {
             Moderación{resumen ? ` · ${formatNumber(resumen.total)} fotos` : ''}
           </p>
           <h1 className="text-2xl font-black tracking-wide uppercase md:text-3xl">{evento.name}</h1>
-          <p className="text-sm text-muted-foreground">{formatDate(evento.eventDate)}</p>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {formatDate(evento.eventDate)}
+            <FinalizedChip finalizadoEn={evento.finalizadoEn} />
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild size="lg" variant="secondary">

@@ -130,8 +130,23 @@ function saveRegistry(next: MockRegistry): void {
   }
 }
 
+/** Los eventos finalizados del mock (por slug): cuándo se finalizaron. */
+const finalizedEvents = new Map<string, string>();
+
+/** Marca (o reabre con `null`) un evento como finalizado para el participante. */
+export function setEventFinalizedMock(slug: string, finalizadoEn: string | null): void {
+  if (finalizadoEn) finalizedEvents.set(slug, finalizadoEn);
+  else finalizedEvents.delete(slug);
+}
+
+/** ¿El evento está finalizado? (el mock de fotos responde `409` al subir o editar). */
+export function isEventFinalizedMock(slug: string): boolean {
+  return finalizedEvents.has(slug);
+}
+
 /** Vuelve al estado inicial: solo el contacto existente y sin intentos. */
 export function resetParticipantsMock(): void {
+  finalizedEvents.clear();
   registry = initialRegistry();
   attempts = { count: 0, windowStart: 0 };
   try {
@@ -271,6 +286,7 @@ export function listedEvents(identidad: string): EventoParticipante[] {
       description: 'Cena y sorteos con todo el equipo.',
       eventDate: todayIso(),
       boleto: 12,
+      finalizadoEn: finalizedEvents.get(TODAY_EVENT_SLUG) ?? null,
     },
     {
       slug: PAST_EVENT_SLUG,
@@ -278,6 +294,7 @@ export function listedEvents(identidad: string): EventoParticipante[] {
       description: null,
       eventDate: '2026-06-14',
       boleto: 7,
+      finalizadoEn: finalizedEvents.get(PAST_EVENT_SLUG) ?? null,
     },
   ];
 }

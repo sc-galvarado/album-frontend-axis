@@ -19,6 +19,7 @@ function ev(id: string, eventDate: string): Evento {
     url: `http://x/evento/${id}`,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    finalizadoEn: null,
   };
 }
 

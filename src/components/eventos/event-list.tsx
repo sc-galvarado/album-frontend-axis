@@ -1,5 +1,6 @@
 import { Pencil, QrCode } from 'lucide-react';
 
+import { FinalizedChip } from '@/components/evento/finalized-chip';
 import { EventActions } from '@/components/eventos/event-actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,6 +14,8 @@ export interface EventCardHandlers {
   onQr: (evento: Evento) => void;
   onEdit: (evento: Evento) => void;
   onDelete: (evento: Evento) => void;
+  onFinalize: (evento: Evento) => void;
+  onReopen: (evento: Evento) => void;
 }
 
 /** Columnas por ancho disponible (no por el de la ventana: el sidebar se come 256 px). */
@@ -61,6 +64,8 @@ function EventCard({
   onQr,
   onEdit,
   onDelete,
+  onFinalize,
+  onReopen,
 }: EventCardHandlers & { evento: Evento; upcoming: boolean }) {
   return (
     <li className="flex">
@@ -83,6 +88,7 @@ function EventCard({
           </div>
         </CardHeader>
         <CardContent className="flex flex-1 flex-col gap-2 px-5">
+          {evento.finalizadoEn && <FinalizedChip finalizadoEn={evento.finalizadoEn} withDate />}
           {evento.description && <p className="line-clamp-3 text-sm">{evento.description}</p>}
           <a
             href={evento.url}
@@ -98,7 +104,12 @@ function EventCard({
           <Button variant="outline" className="h-11" onClick={() => onQr(evento)}>
             <QrCode /> Ver QR
           </Button>
-          <EventActions evento={evento} onDelete={onDelete} />
+          <EventActions
+            evento={evento}
+            onDelete={onDelete}
+            onFinalize={onFinalize}
+            onReopen={onReopen}
+          />
         </CardFooter>
       </Card>
     </li>

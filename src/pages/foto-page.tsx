@@ -1,4 +1,4 @@
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, Download, Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { useAlbumStream } from '@/hooks/use-album-stream';
 import { useSwipe } from '@/hooks/use-swipe';
 import { formatDateTime } from '@/lib/format';
+import { myEventOptions } from '@/queries/participants/participants.queries';
 import { photoDetailOptions } from '@/queries/photos/photos.queries';
 import { useAlbumLiveStore } from '@/store/album-live.store';
 
@@ -38,6 +39,9 @@ export function FotoPage({ photoId }: { photoId: string }) {
   const navigate = useNavigate();
   const gone = useAlbumLiveStore((state) => state.goneIds.includes(photoId));
   const [editing, setEditing] = useState(false);
+  // `finalizadoEn` viene del evento de la persona (el detalle de la foto no lo trae).
+  const { data: miEvento } = useQuery(myEventOptions(evento.slug));
+  const finalized = Boolean(miEvento?.finalizadoEn);
   useAlbumStream(evento.slug);
   usePreloadNeighbor(anteriorId);
   usePreloadNeighbor(siguienteId);
@@ -130,7 +134,7 @@ export function FotoPage({ photoId }: { photoId: string }) {
               Descargar
             </a>
           </Button>
-          {esMia && (
+          {esMia && !finalized && (
             <Button
               type="button"
               size="lg"

@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { Camera, Images } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 
+import { EventFinalizedNotice } from '@/components/evento/event-finalized-notice';
 import { UploadRow } from '@/components/evento/upload-row';
 import { Button } from '@/components/ui/button';
 import { uploadRunner } from '@/features/uploads/upload-runner';
@@ -27,6 +28,7 @@ export function EventoSubirPage({ slug }: { slug: string }) {
   const ready = items.filter((item) => item.status === 'elegida').length;
   const canClear = pending === 0 && items.some((item) => item.status === 'compartida');
 
+  const finalized = evento.finalizadoEn !== null;
   const cameraId = useId();
   const galleryId = useId();
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -58,47 +60,51 @@ export function EventoSubirPage({ slug }: { slug: string }) {
         )}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label htmlFor={cameraId} className={PICKER_CLASS}>
-          <Camera aria-hidden className="size-5" />
-          Tomar foto
-          <input
-            id={cameraId}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="sr-only"
-            onChange={onPick}
-          />
-        </label>
-        <label htmlFor={galleryId} className={PICKER_CLASS}>
-          <Images aria-hidden className="size-5" />
-          Elegir de la galería
-          <input
-            ref={galleryRef}
-            id={galleryId}
-            type="file"
-            accept="image/*"
-            multiple
-            className="sr-only"
-            onChange={onPick}
-          />
-        </label>
-        <div
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
-          className={cn(
-            'hidden min-h-24 items-center justify-center rounded-xl border-2 border-dashed px-6 text-center text-sm text-muted-foreground md:col-span-2 md:flex',
-            dragging && 'border-brand bg-accent text-foreground',
-          )}
-        >
-          Arrastrá tus fotos acá o buscalas en tu equipo
+      {finalized ? (
+        <EventFinalizedNotice />
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label htmlFor={cameraId} className={PICKER_CLASS}>
+            <Camera aria-hidden className="size-5" />
+            Tomar foto
+            <input
+              id={cameraId}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              onChange={onPick}
+            />
+          </label>
+          <label htmlFor={galleryId} className={PICKER_CLASS}>
+            <Images aria-hidden className="size-5" />
+            Elegir de la galería
+            <input
+              ref={galleryRef}
+              id={galleryId}
+              type="file"
+              accept="image/*"
+              multiple
+              className="sr-only"
+              onChange={onPick}
+            />
+          </label>
+          <div
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+            className={cn(
+              'hidden min-h-24 items-center justify-center rounded-xl border-2 border-dashed px-6 text-center text-sm text-muted-foreground md:col-span-2 md:flex',
+              dragging && 'border-brand bg-accent text-foreground',
+            )}
+          >
+            Arrastrá tus fotos acá o buscalas en tu equipo
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -130,7 +136,13 @@ export function EventoSubirPage({ slug }: { slug: string }) {
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:border-0 md:p-0">
-        {ready > 0 ? (
+        {finalized ? (
+          <Button asChild size="lg" className="min-h-11 w-full">
+            <Link to="/evento/$slug/album" params={{ slug }}>
+              Volver al álbum
+            </Link>
+          </Button>
+        ) : ready > 0 ? (
           <>
             <Button
               type="button"

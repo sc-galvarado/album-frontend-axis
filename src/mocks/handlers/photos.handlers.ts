@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 
 import {
   headers,
+  isEventFinalizedMock,
   listedEvents,
   NOT_LISTED_EVENT_SLUG,
   PAST_EVENT_SLUG,
@@ -288,6 +289,15 @@ function photoFor(
   };
 }
 
+/** `409` al subir o editar una descripción con el evento finalizado. */
+export const eventFinalizedBody = {
+  message: 'Este evento ya terminó: no se pueden subir más fotos.',
+  data: null,
+  title: 'Evento finalizado',
+  success: false,
+  statusCode: 409,
+} as const;
+
 export function ok(statusCode: number, title: string, message: string, data: unknown) {
   return HttpResponse.json(
     { statusCode, title, message, success: true, data },
@@ -326,6 +336,8 @@ export const uploadPhotoHandler = http.post(
     const slug = String(params.slug);
     const access = checkAccess(request, slug);
     if (access.error) return access.error;
+    if (isEventFinalizedMock(slug))
+      return HttpResponse.json(eventFinalizedBody, { status: 409, headers });
     const { participante } = access;
 
     const form = await request.formData().catch(() => null);
@@ -375,6 +387,8 @@ export const updatePhotoDescriptionHandler = http.patch(
     const slug = String(params.slug);
     const access = checkAccess(request, slug);
     if (access.error) return access.error;
+    if (isEventFinalizedMock(slug))
+      return HttpResponse.json(eventFinalizedBody, { status: 409, headers });
     const fotoId = String(params.fotoId);
     if (fotoId === FOREIGN_PHOTO_ID) {
       return HttpResponse.json(notYourPhotoBody, { status: 403, headers });

@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import {
   createFileRoute,
@@ -16,6 +16,7 @@ import {
   NotListedScreen,
 } from '@/components/evento/event-entry-screens';
 import { EventLayout, EventLayoutSkeleton } from '@/components/evento/event-layout';
+import { uploadRunner } from '@/features/uploads/upload-runner';
 import { getApiErrorInfo, getErrorStatus } from '@/features/axios/helpers/api-error.helper';
 import { requireParticipantRegistration } from '@/features/tanstack-router/guards/require-participant.guard';
 import { myEventOptions, participantKeys } from '@/queries/participants/participants.queries';
@@ -50,6 +51,18 @@ function EventRoute() {
   const navigate = useNavigate();
   const href = useLocation({ select: (location) => location.href });
   const registered = useParticipantStore((state) => Boolean(state.token));
+  const queryClient = useQueryClient();
+
+  // Una subida rechazada porque el evento se finalizó: se vuelve a pedir el evento (y el listado)
+  // para esconder los botones de subir.
+  useEffect(
+    () =>
+      uploadRunner.onEventFinalized((finalizedSlug) => {
+        void queryClient.invalidateQueries({ queryKey: participantKeys.myEvent(finalizedSlug) });
+        void queryClient.invalidateQueries({ queryKey: participantKeys.myEvents() });
+      }),
+    [queryClient],
+  );
 
   // Un 401 de una subida (o de cualquier llamada del participante) borra el registro del
   // teléfono: se vuelve al registro y, al registrarse, a esta página. Solo mientras la ruta sigue

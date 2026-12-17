@@ -75,6 +75,8 @@ export const eventoSchema = z.object({
   url: z.string(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  /** Cuándo se finalizó el evento (ya no se suben fotos); `null` si está abierto. */
+  finalizadoEn: z.iso.datetime().nullable().default(null),
 });
 
 /** `data` de GET /api/eventos */

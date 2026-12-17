@@ -1,5 +1,15 @@
 import { Link } from '@tanstack/react-router';
-import { Gift, Images, Link2, MoreVertical, Play, Trash2, Users } from 'lucide-react';
+import {
+  Flag,
+  Gift,
+  Images,
+  Link2,
+  MoreVertical,
+  Play,
+  RotateCcw,
+  Trash2,
+  Users,
+} from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -18,9 +28,14 @@ const ITEM = 'min-h-11 text-base md:min-h-8 md:text-sm';
 export function EventActions({
   evento,
   onDelete,
+  onFinalize,
+  onReopen,
 }: {
   evento: Evento;
   onDelete: (evento: Evento) => void;
+  /** Pide confirmar y finaliza. */
+  onFinalize: (evento: Evento) => void;
+  onReopen: (evento: Evento) => void;
 }) {
   return (
     <DropdownMenu>
@@ -62,6 +77,15 @@ export function EventActions({
           <Link2 /> Copiar enlace
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        {evento.finalizadoEn ? (
+          <DropdownMenuItem className={ITEM} onSelect={() => onReopen(evento)}>
+            <RotateCcw /> Reabrir evento
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem className={ITEM} onSelect={() => onFinalize(evento)}>
+            <Flag /> Finalizar evento
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem variant="destructive" className={ITEM} onSelect={() => onDelete(evento)}>
           <Trash2 /> Eliminar
         </DropdownMenuItem>

@@ -4,6 +4,7 @@ import { Camera, LoaderCircle, Play, RotateCw, Share2 } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 
 import { AlbumGrid, AlbumGridSkeleton } from '@/components/evento/album-grid';
+import { EventFinalizedNotice } from '@/components/evento/event-finalized-notice';
 import { LiveIndicator } from '@/components/evento/live-indicator';
 import { NewPhotosPill } from '@/components/evento/new-photos-pill';
 import { Button } from '@/components/ui/button';
@@ -75,6 +76,7 @@ export function EventoAlbumPage({ slug }: { slug: string }) {
     });
   };
 
+  const finalized = evento.finalizadoEn !== null;
   const share = () => void shareLink(`${window.location.origin}/evento/${slug}`, evento.name);
 
   return (
@@ -104,12 +106,14 @@ export function EventoAlbumPage({ slug }: { slug: string }) {
         </div>
         <div className="flex flex-wrap gap-2">
           {/* En el celular el botón de subir flota abajo; en escritorio va acá. */}
-          <Button asChild size="lg" className="hidden md:inline-flex">
-            <Link to="/evento/$slug/subir" params={{ slug }}>
-              <Camera />
-              Subir fotos
-            </Link>
-          </Button>
+          {!finalized && (
+            <Button asChild size="lg" className="hidden md:inline-flex">
+              <Link to="/evento/$slug/subir" params={{ slug }}>
+                <Camera />
+                Subir fotos
+              </Link>
+            </Button>
+          )}
           <Button asChild size="lg" variant="secondary">
             <Link to="/evento/$slug/presentacion" params={{ slug }}>
               <Play />
@@ -122,6 +126,8 @@ export function EventoAlbumPage({ slug }: { slug: string }) {
           </Button>
         </div>
       </div>
+
+      {finalized && <EventFinalizedNotice />}
 
       <div className="flex items-center justify-between gap-3 border-b pb-3">
         <span className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
@@ -151,14 +157,16 @@ export function EventoAlbumPage({ slug }: { slug: string }) {
       ) : isEmpty ? (
         <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed px-6 py-12 text-center">
           <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-            Todavía no hay fotos. ¡Subí la primera!
+            {finalized ? 'Este evento no tiene fotos.' : 'Todavía no hay fotos. ¡Subí la primera!'}
           </p>
-          <Button asChild size="lg">
-            <Link to="/evento/$slug/subir" params={{ slug }}>
-              <Camera />
-              Subir fotos
-            </Link>
-          </Button>
+          {!finalized && (
+            <Button asChild size="lg">
+              <Link to="/evento/$slug/subir" params={{ slug }}>
+                <Camera />
+                Subir fotos
+              </Link>
+            </Button>
+          )}
         </div>
       ) : (
         <>
@@ -185,7 +193,7 @@ export function EventoAlbumPage({ slug }: { slug: string }) {
       )}
 
       {/* En el celular flota abajo, al alcance del pulgar (con el álbum vacío ya está el botón del aviso). */}
-      {!isEmpty && (
+      {!isEmpty && !finalized && (
         <div className="fixed inset-x-4 bottom-4 z-30 md:hidden">
           <Button asChild size="lg" className="w-full shadow-lg">
             <Link to="/evento/$slug/subir" params={{ slug }}>

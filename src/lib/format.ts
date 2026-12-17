@@ -33,6 +33,20 @@ export function formatDateTime(iso: string): string {
   return Number.isNaN(date.getTime()) ? '' : dateTimeFormat.format(date);
 }
 
+const shortDateTimeFormat = new Intl.DateTimeFormat('es-AR', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+/** Fecha y hora cortas de una fecha ISO (`17 dic, 22:40`); vacío si no es una fecha. */
+export function formatShortDateTime(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : shortDateTimeFormat.format(date).replace(/\./g, '');
+}
+
 const dateFormat = new Intl.DateTimeFormat('es-AR', { dateStyle: 'long', timeZone: 'UTC' });
 
 /** Fecha sin hora (`2026-12-20` → `20 de diciembre de 2026`); vacío si no es una fecha. Sin corrimiento de zona. */

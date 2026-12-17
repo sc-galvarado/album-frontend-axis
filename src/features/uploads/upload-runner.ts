@@ -72,9 +72,12 @@ interface Payload {
 /** Estados de una foto ya achicada que está por subirse, subiéndose o esperando para reintentar. */
 const ACTIVE: ReadonlyArray<UploadItem['status']> = ['en-cola', 'subiendo', 'reintentando'];
 
+/** Título del `409` al subir con el evento finalizado: no se reintenta y avisa a la pantalla. */
+export const EVENT_FINALIZED_TITLE = 'Evento finalizado';
+
 type Outcome =
   | { kind: 'retry'; delayMs: number }
-  | { kind: 'fail'; message: string; needsNewUploadId: boolean }
+  | { kind: 'fail'; message: string; needsNewUploadId: boolean; finalized?: boolean }
   | { kind: 'unauthorized' };
 
 function normalizeDescription(text: string): string | null {
@@ -101,6 +104,8 @@ export function createUploadRunner(
   const controllers = new Map<string, AbortController>();
   /** Esperas de reintento en curso: se pueden despertar (`online`) o cancelar (quitar la foto). */
   const sleepers = new Map<string, () => void>();
+  /** Quienes quieren saber que un evento resultó finalizado (para volver a pedirlo). */
+  const finalizedListeners = new Set<(slug: string) => void>();
   const syncing = new Set<string>();
   const resync = new Set<string>();
   let preparing = false;
@@ -289,6 +294,8 @@ export function createUploadRunner(
           const prepared = await deps.prepare(payload.file);
           // La quitaron mientras se achicaba: se descarta.
           if (!find(item.localId)) continue;
+          // Pasó a error mientras se achicaba (el evento se finalizó): no se encola.
+          if (find(item.localId)?.status !== 'preparando') continue;
           payload.blob = prepared.blob;
           state().patch(item.localId, {
             status: 'en-cola',
@@ -326,6 +333,9 @@ export function createUploadRunner(
         info.status === 400 && issues.success && issues.data[0]
           ? issues.data[0].message
           : info.message;
+      if (info.status === 409 && info.title === EVENT_FINALIZED_TITLE) {
+        return { kind: 'fail', message, needsNewUploadId: false, finalized: true };
+      }
       return { kind: 'fail', message, needsNewUploadId: info.status === 409 };
     }
     return { kind: 'fail', message: info.message, needsNewUploadId: false };
@@ -414,6 +424,7 @@ export function createUploadRunner(
             errorMessage: outcome.message,
             needsNewUploadId: outcome.needsNewUploadId,
           });
+          if (outcome.finalized) failRemaining(item.slug, outcome.message);
           noticeIfDone();
           return;
         }
@@ -424,6 +435,27 @@ export function createUploadRunner(
         await sleep(localId, wait);
       }
     }
+  }
+
+  /**
+   * El evento se finalizó mientras se subía: las fotos que faltan quedan en error con el mensaje
+   * de la API (sin pegarle al servidor una por una) y se avisa para volver a pedir el evento.
+   * Las ya compartidas y las `elegida` no se tocan.
+   */
+  function failRemaining(slug: string, message: string): void {
+    for (const item of state().items) {
+      if (item.slug === slug && isPending(item) && item.status !== 'subiendo') {
+        state().patch(item.localId, { status: 'error', errorMessage: message });
+        sleepers.get(item.localId)?.();
+      }
+    }
+    for (const listener of [...finalizedListeners]) listener(slug);
+  }
+
+  /** Avisa cuando una subida resulta rechazada porque el evento está finalizado. */
+  function onEventFinalized(listener: (slug: string) => void): () => void {
+    finalizedListeners.add(listener);
+    return () => finalizedListeners.delete(listener);
   }
 
   // --- Descripción -------------------------------------------------------------
@@ -473,6 +505,7 @@ export function createUploadRunner(
     clearShared,
     setDescription,
     syncDescription,
+    onEventFinalized,
     reset,
     start,
     dispose,

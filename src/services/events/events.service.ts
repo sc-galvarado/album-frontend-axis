@@ -3,6 +3,7 @@ import { parseApiData, parseApiResponse } from '@/features/axios/helpers/api-res
 import { api } from '@/features/axios/lib/axios.lib';
 import { eventoDataSchema, eventosDataSchema } from '@/schemas/events/events.schema';
 import type {
+  Evento,
   EventoBody,
   EventoData,
   EventoPatchBody,
@@ -34,6 +35,29 @@ export async function create(body: EventoBody): Promise<SavedEvento> {
 export async function update(id: string, body: Partial<EventoBody>): Promise<SavedEvento> {
   const response = await api.patch<unknown>(`/eventos/${id}`, body satisfies EventoPatchBody);
   return toSaved(parseApiResponse(eventoDataSchema, response));
+}
+
+/** El evento y el título y mensaje de la API (para el toast). */
+export interface EventoChange {
+  evento: Evento;
+  title: string;
+  message: string;
+}
+
+function toChange(parsed: { data: EventoData; title: string; message: string }): EventoChange {
+  return { evento: parsed.data.evento, title: parsed.title, message: parsed.message };
+}
+
+/** POST /api/eventos/:id/finalizar: ya no se suben fotos ni se editan descripciones. */
+export async function finalize(id: string): Promise<EventoChange> {
+  const response = await api.post<unknown>(`/eventos/${id}/finalizar`, {});
+  return toChange(parseApiResponse(eventoDataSchema, response));
+}
+
+/** POST /api/eventos/:id/reabrir */
+export async function reopen(id: string): Promise<EventoChange> {
+  const response = await api.post<unknown>(`/eventos/${id}/reabrir`, {});
+  return toChange(parseApiResponse(eventoDataSchema, response));
 }
 
 /** DELETE /api/eventos/:id. 409 si ya tiene participantes, fotos o sorteos. */
