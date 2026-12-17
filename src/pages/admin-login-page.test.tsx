@@ -32,6 +32,15 @@ describe('/admin/login', () => {
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'password');
   });
 
+  it('usa el isotipo oficial en SVG como logo', async () => {
+    renderApp('/admin/login');
+    await screen.findByRole('heading', { level: 1, name: 'Ingresar' });
+    expect(screen.getByRole('img', { name: 'UNO' })).toHaveAttribute(
+      'src',
+      '/images/brand/logo-uno-isotipo.svg',
+    );
+  });
+
   it('el botón del ojo muestra y oculta la contraseña', async () => {
     renderApp('/admin/login');
     const user = userEvent.setup();

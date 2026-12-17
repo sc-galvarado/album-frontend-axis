@@ -4,7 +4,6 @@ import { CircleAlert, Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { LogoUnoBadge } from '@/components/brand/logo-uno';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -61,7 +60,14 @@ export function AdminLoginPage() {
 
   return (
     <main className="flex min-h-[calc(100svh-var(--env-banner-h))] flex-col items-center justify-center gap-8 bg-brand px-4 py-10 text-brand-foreground">
-      <LogoUnoBadge size="sm" />
+      {/* El isotipo oficial (SVG con su fondo blanco redondeado): no se redibuja ni se recolorea. */}
+      <img
+        src="/images/brand/logo-uno-isotipo.svg"
+        alt="UNO"
+        width={100}
+        height={100}
+        className="h-auto w-[clamp(4rem,12vw,5.5rem)] shrink-0"
+      />
       <Card className="w-full max-w-sm gap-5 py-6 text-card-foreground">
         <CardHeader className="px-5 sm:px-6">
           <h1 className="text-2xl font-black tracking-wide text-brand uppercase">Ingresar</h1>
