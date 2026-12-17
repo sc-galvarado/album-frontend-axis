@@ -1,9 +1,8 @@
-import { formatTicket } from '@/lib/ticket';
 import type { FotoAdmin } from '@/types/photos/photos.type';
 
-/** `Autor · #047` */
+/** `Subida por Ana Torres` */
 export function authorLine(foto: Pick<FotoAdmin, 'autor'>): string {
-  return `${foto.autor.nombre} · ${formatTicket(foto.autor.boleto)}`;
+  return `Subida por ${foto.autor.nombre}`;
 }
 
 /** Ruta del ZIP del álbum: un enlace normal (el navegador maneja la descarga en streaming). */

@@ -5,9 +5,9 @@ import { DEFAULT_ADMIN_ROUTE, resolveLoginRedirect } from '@/lib/login-redirect'
 describe('resolveLoginRedirect', () => {
   it.each([
     ['/admin/eventos', '/admin/eventos'],
-    ['/admin/sorteos/3/bloques?vista=lista', '/admin/sorteos/3/bloques?vista=lista'],
+    ['/admin/participantes?estado=presentes', '/admin/participantes?estado=presentes'],
     ['/admin', '/admin'],
-    ['/tombola/3', '/tombola/3'],
+    ['/admin/presentacion/3', '/admin/presentacion/3'],
   ])('acepta la ruta interna %s', (redirect, expected) => {
     expect(resolveLoginRedirect(redirect)).toBe(expected);
   });
@@ -22,6 +22,7 @@ describe('resolveLoginRedirect', () => {
     ['/\\otro.sitio'],
     ['/administracion'],
     ['/evento/fiesta/album'],
+    ['/tombola/3'],
     ['javascript:alert(1)'],
     ['/admin/login'],
     ['/admin/login?redirect=/admin/eventos'],

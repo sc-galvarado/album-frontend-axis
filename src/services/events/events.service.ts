@@ -60,7 +60,7 @@ export async function reopen(id: string): Promise<EventoChange> {
   return toChange(parseApiResponse(eventoDataSchema, response));
 }
 
-/** DELETE /api/eventos/:id. 409 si ya tiene participantes, fotos o sorteos. */
+/** DELETE /api/eventos/:id. 409 si ya tiene participantes o fotos. */
 export async function remove(id: string): Promise<void> {
   await api.delete<unknown>(`/eventos/${id}`);
 }

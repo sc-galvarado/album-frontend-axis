@@ -33,4 +33,17 @@ describe('franja de ambiente', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByText('contenido')).toBeInTheDocument();
   });
+
+  it('publica el alto de la franja en <html> (para los portales) y lo saca al desmontar', () => {
+    const { unmount } = renderWithEnv('local');
+    const root = document.documentElement;
+    expect(root.style.getPropertyValue('--env-banner-h')).toBe('1.25rem');
+    unmount();
+    expect(root.style.getPropertyValue('--env-banner-h')).toBe('');
+  });
+
+  it('en prod no toca <html>', () => {
+    renderWithEnv('prod');
+    expect(document.documentElement.style.getPropertyValue('--env-banner-h')).toBe('');
+  });
 });

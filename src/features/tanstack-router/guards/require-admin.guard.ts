@@ -7,7 +7,7 @@ import { useAuthStore } from '@/store/auth.store';
 import type { AuthSessionData } from '@/types/auth/auth.type';
 
 /**
- * Guard de las rutas de gestión (`/admin/_panel` y `/_tombola`), para su `beforeLoad`:
+ * Guard de las rutas de gestión (`/admin/_panel` y `/admin/presentacion`), para su `beforeLoad`:
  * pregunta la sesión con `ensureQueryData(meOptions())` (usa la caché si ya la tiene) y,
  * ante un 401, redirige a `/admin/login?redirect=<ruta pedida>`.
  */

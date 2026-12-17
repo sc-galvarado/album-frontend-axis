@@ -29,7 +29,7 @@ export function PresentationControls({
   exit,
 }: Props) {
   return (
-    <div className="flex items-center gap-1 rounded-full bg-noche/70 p-1 backdrop-blur">
+    <div className="flex items-center gap-1 rounded-full bg-grafito/70 p-1 backdrop-blur">
       <Button
         type="button"
         variant="ghost"

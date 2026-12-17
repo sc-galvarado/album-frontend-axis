@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { applyValidationErrors } from '@/features/axios/helpers/apply-validation-errors.helper';
-import { filterIdentidad, IDENTIDAD_MAX_LENGTH } from '@/lib/identidad';
+import { handleIdentidadChange, IDENTIDAD_MAX_LENGTH } from '@/lib/identidad';
 import { applyIdentityConflict } from '@/lib/participant-errors';
 import { participantFormSchema } from '@/schemas/participants/event-participants.schema';
 import type {
@@ -34,7 +34,8 @@ interface ParticipantFormProps {
 
 /**
  * Nombre e identidad (texto libre, como en el registro) de un participante. Lo usan el
- * modal de alta y el de edición.
+ * modal de alta y el de edición. La identidad se escribe con guiones (`handleIdentidadChange`) y
+ * el esquema la manda sin ellos.
  */
 export function ParticipantForm({
   defaultValues = { name: '', identidad: '' },
@@ -103,7 +104,7 @@ export function ParticipantForm({
                   maxLength={IDENTIDAD_MAX_LENGTH}
                   placeholder="Número de identidad"
                   className="h-11 tracking-wider"
-                  onChange={(event) => field.onChange(filterIdentidad(event.target.value))}
+                  onChange={(event) => handleIdentidadChange(event, field.value, field.onChange)}
                 />
               </FormControl>
               <FormMessage />

@@ -20,10 +20,10 @@ describe('/ con registro: listado de álbumes', () => {
     const rows = await screen.findAllByRole('link');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('Fiesta de fin de año');
-    expect(rows[0]).toHaveTextContent('#012');
     expect(rows[0]).toHaveAttribute('href', '/evento/fiesta-de-fin-de-ano');
     expect(rows[1]).toHaveTextContent('Día de la familia');
-    expect(rows[1]).toHaveTextContent('#007');
+    // Sin boleto: ya no hay sorteos.
+    expect(rows[0]).not.toHaveTextContent(/#\d+/);
     expect(screen.queryByLabelText('Número de identidad')).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
   });
@@ -42,7 +42,9 @@ describe('/ con registro: listado de álbumes', () => {
     const { router } = renderApp('/');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('link', { name: /Día de la familia/ }));
-    expect(await screen.findByRole('link', { name: 'Boleto #007' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Día de la familia' }),
+    ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/evento/dia-de-la-familia/album');
   });
 

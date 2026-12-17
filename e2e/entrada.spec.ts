@@ -46,7 +46,7 @@ async function register(page: Page, identidad: string): Promise<void> {
   await page.getByRole('button', { name: 'Registrarse' }).click();
 }
 
-test('QR: sin registro, el formulario; al registrarse entra al álbum con su boleto, lo abre y lo ve en el listado', async ({
+test('QR: sin registro, el formulario; al registrarse entra al álbum y lo ve en el listado', async ({
   page,
 }) => {
   const identidad = randomIdentidad();
@@ -61,32 +61,25 @@ test('QR: sin registro, el formulario; al registrarse entra al álbum con su bol
     await expect(page.getByRole('heading', { level: 1, name: 'Registro' })).toBeVisible();
     await register(page, identidad);
 
-    // Entra al álbum del evento (la redirección reemplaza la entrada del historial) con el chip.
+    // Entra al álbum del evento (la redirección reemplaza la entrada del historial).
     await expect(page).toHaveURL(new RegExp(`/evento/${evento.slug}/album$`));
-    await expect(page.getByRole('link', { name: 'Boleto #001' })).toBeVisible();
     // El nombre está en la cabecera y en el título del álbum: se mira el de la cabecera.
     await expect(page.getByRole('banner').getByText(evento.name)).toBeVisible();
     await expect(page.getByText('Todavía no hay fotos. ¡Subí la primera!')).toBeVisible();
+    // Sin boleto: ya no hay sorteos.
+    await expect(page.getByText(/boleto/i)).toHaveCount(0);
 
-    // El chip lleva al boleto en grande.
-    await page.getByRole('link', { name: 'Boleto #001' }).click();
-    await expect(page).toHaveURL(new RegExp(`/evento/${evento.slug}/boleto$`));
-    await expect(page.getByRole('heading', { level: 1, name: 'Tu boleto' })).toBeVisible();
-    await expect(page.getByRole('main').getByText('#001', { exact: true })).toBeVisible();
-    await expect(page.getByText(name)).toBeVisible();
-    await expect(page.getByText('Es tu número en los sorteos del evento.')).toBeVisible();
-
-    // Volver a `/`: el evento aparece en el listado con su boleto.
+    // Volver a `/`: el evento aparece en el listado, sin boleto.
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Álbumes' })).toBeVisible();
     const row = page.getByRole('link', { name: new RegExp(evento.name) });
     await expect(row).toBeVisible();
-    await expect(row).toContainText('#001');
+    await expect(row).not.toContainText('#001');
 
     // Recargar el evento con el teléfono registrado entra directo (sin formulario).
     await row.click();
     await expect(page).toHaveURL(new RegExp(`/evento/${evento.slug}/album$`));
-    await expect(page.getByRole('link', { name: 'Boleto #001' })).toBeVisible();
+    await expect(page.getByRole('banner').getByText(evento.name)).toBeVisible();
 
     // Entrar no marca presente: sigue como invitada.
     expect(await getAttendanceByApi(evento.id, withDashes(identidad))).toBe('invitado');
@@ -116,7 +109,6 @@ test('QR: quien no está en la lista ve el aviso y "Cambiar de persona" lleva al
       page.getByRole('heading', { level: 1, name: 'No estás en la lista' }),
     ).toBeVisible();
     await expect(page.getByText(`Te registraste como ${strangerName}.`)).toBeVisible();
-    await expect(page.getByRole('link', { name: /^Boleto/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Ver mis álbumes' })).toBeVisible();
 
     // Entrar (ni intentarlo) la suma a la lista ni marca presente a nadie.
@@ -129,7 +121,7 @@ test('QR: quien no está en la lista ve el aviso y "Cambiar de persona" lleva al
     await expect(page.getByRole('heading', { level: 1, name: 'Registro' })).toBeVisible();
     await register(page, listedIdentidad);
     await expect(page).toHaveURL(new RegExp(`/evento/${evento.slug}/album$`));
-    await expect(page.getByRole('link', { name: 'Boleto #001' })).toBeVisible();
+    await expect(page.getByRole('banner').getByText(evento.name)).toBeVisible();
     expect(await getAttendanceByApi(evento.id, withDashes(listedIdentidad))).toBe('invitado');
   } finally {
     await deleteEventWithParticipants(evento.id);

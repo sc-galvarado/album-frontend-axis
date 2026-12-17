@@ -1,6 +1,6 @@
 # album-frontend
 
-SPA de la plataforma de eventos internos (álbum de fotos y rifas) con la marca UNO.
+SPA de la plataforma de eventos internos (álbum de fotos) con la marca Axis.
 Consume la API de [`album-backend`](../../Proyectos-backend/album-backend), donde vive toda la
 documentación del proyecto (`docs/`), incluido el registro de contratos de la API
 (`docs/api/contratos.md`).
@@ -103,7 +103,7 @@ runbook `docs/despliegue.md` de `album-backend`.
 
 ### Detrás de un proxy con HTTPS
 
-La cadena en producción es **teléfono → proxy de TI (HTTPS) → nginx del frontend (`:10076` en el
+La cadena en producción es **teléfono → proxy de TI (HTTPS) → nginx del frontend (`:10077` en el
 host, `8080` en el contenedor) → backend**.
 
 - `TRUSTED_PROXY_CIDR` (un solo CIDR, por ejemplo `10.20.30.40/32` o `10.20.30.0/24`; default
@@ -115,7 +115,7 @@ host, `8080` en el contenedor) → backend**.
   Con HTTPS la cookie del Admin sale `Secure` y los límites cuentan la IP del teléfono.
 - `Strict-Transport-Security: max-age=31536000` (sin `includeSubDomains`) se manda solo si la conexión
   original es HTTPS.
-- Si alguien entra directo por `http://<host>:10076`, todo funciona igual (sin `Secure` ni HSTS).
+- Si alguien entra directo por `http://<host>:10077`, todo funciona igual (sin `Secure` ni HSTS).
 - **Cómo averiguar la IP del proxy de TI:** el log de acceso muestra `conn=<IP de la conexión>
 real=<IP del teléfono> proto=<http|https>`. Entrá una vez por el dominio, mirá `conn=` en los logs
   del contenedor en Portainer y cargá ese valor (o su red) en `TRUSTED_PROXY_CIDR`.
@@ -128,8 +128,8 @@ src/
     contracts/    copia de los esquemas zod de docs/api/contratos.md, por módulo
     core/         query keys y queries del módulo Core
   components/
-    layout/       layouts público, admin y sorteo; franja de ambiente; LogoPlaceholder
-    ui/           componentes de shadcn/ui adaptados a la marca UNO
+    layout/       layouts público y admin; franja de ambiente
+    ui/           componentes de shadcn/ui adaptados a la marca Axis
   config/         configuración de ambiente en tiempo de ejecución (/config.json)
   features/       pantallas con lógica (por ahora, /estado)
   mocks/          handlers de MSW (navegador y node)
@@ -139,5 +139,5 @@ e2e/              pruebas de Playwright
 ```
 
 Reglas: ningún `fetch` fuera de `src/api/client.ts`; colores solo con las variables del tema
-(`src/index.css`); sin texto blanco sobre amarillo ni sobre azul-acento; controles táctiles de
+(`src/index.css`); el logo de Axis va siempre sobre blanco, tal cual (sin redibujar ni recolorear); controles táctiles de
 al menos 44px.

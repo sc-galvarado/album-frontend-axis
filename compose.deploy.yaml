@@ -1,15 +1,17 @@
 # Despliegue del frontend (nginx + build de Vite). El mismo archivo sirve para pruebas y producción:
-# cada stack de Portainer (album-frontend-pruebas / album-frontend-prod) carga sus variables
+# cada stack de Portainer (axis-frontend-pruebas / axis-frontend-prod) carga sus variables
 # (ver .env.deploy.example).
 #
-# Requisito: la red album-${APP_ENV}-net ya tiene que existir. La crea el stack del backend del
+# Axis comparte el servidor con el álbum de UNO: red, imagen y puerto llevan nombres propios.
+#
+# Requisito: la red axis-${APP_ENV}-net ya tiene que existir. La crea el stack del backend del
 # mismo ambiente, así que ese stack se levanta primero.
 
 services:
   frontend:
     build:
       context: .
-    image: album-frontend:${APP_ENV:?Falta APP_ENV (pruebas o prod)}
+    image: axis-frontend:${APP_ENV:?Falta APP_ENV (pruebas o prod)}
     pull_policy: build # fuerza el rebuild en cada redeploy (Compose >= 2.17)
     platform: linux/amd64
     restart: unless-stopped
@@ -24,5 +26,5 @@ services:
 
 networks:
   app-net:
-    name: album-${APP_ENV:?Falta APP_ENV (pruebas o prod)}-net
+    name: axis-${APP_ENV:?Falta APP_ENV (pruebas o prod)}-net
     external: true

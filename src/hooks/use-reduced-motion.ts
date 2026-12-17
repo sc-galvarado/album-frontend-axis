@@ -8,7 +8,7 @@ function subscribe(onChange: () => void): () => void {
   return () => mql.removeEventListener('change', onChange);
 }
 
-/** `true` si la persona pidió menos movimiento (sin giro de la tómbola ni confeti). */
+/** `true` si la persona pidió menos movimiento (sin animaciones de más). */
 export function useReducedMotion(): boolean {
   return useSyncExternalStore(
     subscribe,

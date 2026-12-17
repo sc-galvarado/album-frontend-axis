@@ -15,7 +15,7 @@ import {
 } from '@/lib/sheet-file';
 import type { ImportAviso, ImportFila } from '@/types/participants/event-participants.type';
 
-// Lo común con la lectura de premios vive en `sheet-file.ts`; se re-exporta para no cambiar quién importa qué.
+// Lo común de la lectura de planillas vive en `sheet-file.ts`; se re-exporta para no cambiar quién importa qué.
 export {
   FILE_TOO_BIG_MESSAGE,
   HEADER_SEARCH_ROWS,

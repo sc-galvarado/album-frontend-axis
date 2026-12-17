@@ -10,7 +10,7 @@ export function PhotoGone({ slug }: { slug: string | null }) {
       role="alert"
       className="mx-auto flex max-w-sm flex-col items-center gap-4 px-6 py-20 text-center"
     >
-      <Info aria-hidden="true" className="size-8 text-primary" />
+      <Info aria-hidden="true" className="size-8 text-muted" />
       <h1 className="text-xl font-bold">Esta foto ya no está disponible</h1>
       <p className="text-sm leading-relaxed text-white/80">
         Puede que la hayan eliminado o que la hayan ocultado.

@@ -95,7 +95,7 @@ export const unavailableBody = {
 
 export interface StoredPhoto {
   foto: Foto;
-  /** Boleto de quien la subió (lo ve el Admin: `Ana Torres · #047`). */
+  /** Boleto de quien la subió (dato de la API; la pantalla no lo muestra). */
   boleto: number;
   /** Identidad de quien la subió. */
   identidad: string;

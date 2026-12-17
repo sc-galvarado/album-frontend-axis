@@ -54,7 +54,7 @@ describe('finalizar evento: panel del Admin', () => {
     ).toBeInTheDocument();
     expect(
       within(dialog).getByText(
-        'Ya no se van a poder subir fotos. El álbum, la presentación y los sorteos siguen funcionando. Lo podés reabrir cuando quieras.',
+        'Ya no se van a poder subir fotos. El álbum y la presentación siguen funcionando. Lo podés reabrir cuando quieras.',
       ),
     ).toBeInTheDocument();
     // Antes de confirmar no se finalizó nada.

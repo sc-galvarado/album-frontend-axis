@@ -57,17 +57,18 @@ export const participantesDataSchema = z.object({
   paginacion: paginacionSchema,
 });
 
-/** `data` de POST /, PATCH /:participanteId, PUT /asistencia y PUT /exclusion */
+/** `data` de POST /, PATCH /:participanteId y PUT /asistencia */
 export const participanteDataSchema = z.object({ participante: participanteEventoSchema });
 
 /** Filtros del listado (los que entiende `GET /participantes`). */
 export const PARTICIPANT_FILTERS = ['todos', 'invitados', 'presentes', 'excluidos'] as const;
 
-/**
- * Lo que se elige en la pantalla: los filtros del listado más **Ganadores**, que no es del listado
- * sino de `GET /api/eventos/:eventoId/ganadores` (Core no lee las tablas de Sorteos).
- */
-export const PARTICIPANT_VIEWS = [...PARTICIPANT_FILTERS, 'ganadores'] as const;
+/** Lo que se elige en la pantalla: Todos, Invitados y Presentes (quién entra al evento). */
+export const PARTICIPANT_VIEWS = [
+  'todos',
+  'invitados',
+  'presentes',
+] as const satisfies ReadonlyArray<(typeof PARTICIPANT_FILTERS)[number]>;
 
 /** Query de GET /api/eventos/:eventoId/participantes */
 export const participantesQuerySchema = z.object({
@@ -94,20 +95,6 @@ export const participantePatchBodySchema = participanteBodySchema
 
 /** Body de PUT /:participanteId/asistencia */
 export const asistenciaBodySchema = z.object({ presente: z.boolean() });
-
-export const EXCLUSION_REASON_MESSAGE = 'Escribí el motivo (3 a 200 caracteres).';
-
-export const exclusionMotivoSchema = z
-  .string({ message: EXCLUSION_REASON_MESSAGE })
-  .trim()
-  .min(3, { message: EXCLUSION_REASON_MESSAGE })
-  .max(200, { message: EXCLUSION_REASON_MESSAGE });
-
-/** Body de PUT /:participanteId/exclusion: `motivo` es obligatorio al excluir. */
-export const exclusionBodySchema = z.discriminatedUnion('excluido', [
-  z.object({ excluido: z.literal(true), motivo: exclusionMotivoSchema }),
-  z.object({ excluido: z.literal(false) }),
-]);
 
 /** `data` del 409 "Ya está en la lista" y del 409 de identidad repetida: el campo donde mostrarlo. */
 export const conflictoCampoDataSchema = z.object({ path: z.array(z.string()) });
@@ -210,9 +197,6 @@ export const falloEventSchema = z.object({
 
 /** Formulario de alta y de edición: el body del contrato. */
 export const participantFormSchema = participanteBodySchema;
-
-/** Formulario del diálogo "Excluir del sorteo". */
-export const exclusionFormSchema = z.object({ motivo: exclusionMotivoSchema });
 
 /**
  * Search params de `/admin/participantes`: el evento, la búsqueda, el filtro y la página viven en

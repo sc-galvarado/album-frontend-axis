@@ -74,8 +74,3 @@ export function formatShortDate(isoDate: string): string {
   const date = new Date(`${isoDate}T00:00:00Z`);
   return Number.isNaN(date.getTime()) ? '' : shortDateFormat.format(date);
 }
-
-/** `1 premio` / `3 premios` (con separador de miles). */
-export function pluralize(count: number, one: string, many: string): string {
-  return `${formatNumber(count)} ${count === 1 ? one : many}`;
-}

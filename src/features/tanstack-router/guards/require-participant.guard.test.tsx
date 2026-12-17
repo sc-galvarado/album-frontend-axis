@@ -8,7 +8,6 @@ describe('páginas del evento', () => {
   it.each([
     ['/evento/demo', '/evento/demo'],
     ['/evento/demo/album', '/evento/demo/album'],
-    ['/evento/demo/boleto', '/evento/demo/boleto'],
     ['/evento/demo/subir', '/evento/demo/subir'],
     ['/evento/demo/presentacion', '/evento/demo/presentacion'],
     ['/f/abc123', '/f/abc123'],

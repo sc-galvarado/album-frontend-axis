@@ -177,7 +177,9 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          // Debajo de la franja de ambiente (local o pruebas): `--env-banner-h` lo publica
+          // EnvBannerFrame en <html>, porque el Sheet va en un portal fuera de su envoltorio.
+          className="top-(--env-banner-h) h-auto w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
           style={
             {
               '--sidebar-width': SIDEBAR_WIDTH_MOBILE,

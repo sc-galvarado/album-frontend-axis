@@ -2,67 +2,69 @@
 @import 'tw-animate-css';
 
 /*
- * Tema shadcn/ui con la marca UNO.
+ * Tema shadcn/ui con la marca Axis (Axis Urbana Honduras).
  * Este es el ÚNICO lugar con valores de color: los componentes usan solo
  * las clases del tema (bg-primary, text-brand, etc.), nunca hex sueltos.
- * Fuente de los valores: docs/project-context.md (tabla de variables de shadcn).
+ * Paleta: Cobre, Jade, Grafito, Mármol y blanco. Los neutros y estados de abajo
+ * están elegidos para contrastar AA sobre blanco y sobre Mármol.
  */
 :root {
-  /* Tokens UNO */
-  --uno-blanco: #ffffff;
-  --uno-noche: #101820;
-  --uno-amarillo: #ffd100;
-  --uno-azul-uno: #002e6d;
-  --uno-azul-medio: #005895;
-  --uno-azul-acento: #0087cc;
-  --uno-hielo: #e2eaf2;
-  --uno-texto-secundario: #4a5867;
-  --uno-gris-uno: #bdc5ca;
-  --uno-borde-control: #7a8793;
-  --uno-error: #b42318;
-  /* Error legible sobre el vidrio oscuro del registro (texto chico sobre la foto) */
-  --uno-error-claro: #fca5a5;
-  --uno-ok: #1d6b3e;
-  --uno-ok-suave: #e3f4ea;
+  /* Tokens Axis */
+  --axis-cobre: #7c2529;
+  --axis-jade: #005c57;
+  --axis-grafito: #212322;
+  --axis-marmol: #e8e9e9;
+  --axis-blanco: #ffffff;
+  /* Grafito más claro: hover y bordes sobre el sidebar Grafito */
+  --axis-grafito-claro: #3a3d3c;
+  /* Texto secundario: 6,5:1 sobre blanco y 5,3:1 sobre Mármol */
+  --axis-texto-secundario: #5b5f5e;
+  /* Borde decorativo (tarjetas, tablas), derivado del Mármol para que se vea sobre blanco */
+  --axis-gris-claro: #cfd2d2;
+  /* Borde de los campos: 3,2:1 sobre blanco (contraste de componentes) */
+  --axis-borde-control: #8c9190;
+  --axis-error: #b42318;
+  --axis-ok: #1d6b3e;
+  --axis-ok-suave: #e3f4ea;
 
   /* Variables de shadcn */
   --radius: 10px;
-  --background: var(--uno-blanco);
-  --foreground: var(--uno-noche);
-  --card: var(--uno-blanco);
-  --card-foreground: var(--uno-noche);
-  --popover: var(--uno-blanco);
-  --popover-foreground: var(--uno-noche);
-  --primary: var(--uno-amarillo);
-  --primary-foreground: var(--uno-azul-uno);
-  --secondary: var(--uno-azul-medio);
-  --secondary-foreground: var(--uno-blanco);
-  --muted: var(--uno-hielo);
-  --muted-foreground: var(--uno-texto-secundario);
-  --accent: var(--uno-hielo);
-  --accent-foreground: var(--uno-azul-uno);
-  --destructive: var(--uno-error);
-  --destructive-foreground: var(--uno-blanco);
-  --border: var(--uno-gris-uno);
-  --input: var(--uno-borde-control);
-  --ring: var(--uno-azul-acento);
+  --background: var(--axis-blanco);
+  --foreground: var(--axis-grafito);
+  --card: var(--axis-blanco);
+  --card-foreground: var(--axis-grafito);
+  --popover: var(--axis-blanco);
+  --popover-foreground: var(--axis-grafito);
+  --primary: var(--axis-cobre);
+  --primary-foreground: var(--axis-blanco);
+  --secondary: var(--axis-jade);
+  --secondary-foreground: var(--axis-blanco);
+  --muted: var(--axis-marmol);
+  --muted-foreground: var(--axis-texto-secundario);
+  --accent: var(--axis-marmol);
+  --accent-foreground: var(--axis-grafito);
+  --destructive: var(--axis-error);
+  --destructive-foreground: var(--axis-blanco);
+  --border: var(--axis-gris-claro);
+  --input: var(--axis-borde-control);
+  --ring: var(--axis-jade);
 
-  /* Panel de admin: azul UNO con ítem activo amarillo */
-  --sidebar: var(--uno-azul-uno);
-  --sidebar-foreground: var(--uno-blanco);
-  --sidebar-primary: var(--uno-amarillo);
-  --sidebar-primary-foreground: var(--uno-azul-uno);
-  --sidebar-accent: var(--uno-azul-medio);
-  --sidebar-accent-foreground: var(--uno-blanco);
-  --sidebar-border: var(--uno-azul-medio);
-  --sidebar-ring: var(--uno-amarillo);
+  /* Panel de admin: Grafito con el ítem activo en Cobre */
+  --sidebar: var(--axis-grafito);
+  --sidebar-foreground: var(--axis-blanco);
+  --sidebar-primary: var(--axis-cobre);
+  --sidebar-primary-foreground: var(--axis-blanco);
+  --sidebar-accent: var(--axis-grafito-claro);
+  --sidebar-accent-foreground: var(--axis-blanco);
+  --sidebar-border: var(--axis-grafito-claro);
+  --sidebar-ring: var(--axis-marmol);
 
-  /* Extras de la marca (header público, estados) */
-  --brand: var(--uno-azul-uno);
-  --brand-foreground: var(--uno-blanco);
-  --brand-accent: var(--uno-azul-acento);
-  --success: var(--uno-ok);
-  --success-muted: var(--uno-ok-suave);
+  /* Extras de la marca (cabecera pública, estados) */
+  --brand: var(--axis-cobre);
+  --brand-foreground: var(--axis-blanco);
+  --brand-accent: var(--axis-jade);
+  --success: var(--axis-ok);
+  --success-muted: var(--axis-ok-suave);
 
   /* Alto de la franja de ambiente (la define EnvBanner; 0 en prod) */
   --env-banner-h: 0px;
@@ -111,10 +113,10 @@
   --color-success: var(--success);
   --color-success-muted: var(--success-muted);
 
-  /* Registro sobre la foto: tinta del oscurecido y errores sobre el vidrio */
-  --color-noche: var(--uno-noche);
-  --color-error-claro: var(--uno-error-claro);
-  --color-gris-uno: var(--uno-gris-uno);
+  /* Pantallas oscuras (detalle de foto, presentación) y sombras de las tarjetas */
+  --color-grafito: var(--axis-grafito);
+  /* Fondo del logo (va siempre sobre blanco) */
+  --color-blanco: var(--axis-blanco);
 }
 
 @layer base {
@@ -130,28 +132,28 @@
 }
 
 /*
- * Registro del invitado (`/`): foto de la estación de fondo y animación de entrada.
- * Referencia: album-backend/docs/design/registro/ (registro-uno.html).
+ * Registro del invitado (`/`), listado, pantallas de entrada y admin: el patrón del mural de Axis
+ * sobre Mármol, sin foto. En el celular el patrón ocupa toda la altura alineado al 38 %; desde
+ * tablet, centrado. El SVG es vectorial: se ve nítido a cualquier tamaño.
  */
-
-/* La foto: 1280 px hasta 768 px de ancho y 1920 px en el resto. Alineada al 25 % para que
-   quepa el cielo de la izquierda (el shader usa la misma alineación: vec2(0.25, 0.5)). */
-@utility bg-registro-hero {
-  background-image: url('/images/registro/hero-estacion.jpg');
-  background-size: cover;
-  background-position: 25% center;
-  @media (max-width: 768px) {
-    background-image: url('/images/registro/hero-estacion-1280.jpg');
+@utility bg-patron-axis {
+  background-color: var(--muted);
+  background-image: url('/images/registro/patron-axis.svg');
+  background-repeat: no-repeat;
+  background-size: auto 100%;
+  background-position: 38% center;
+  @media (min-width: 768px) {
+    background-position: center;
   }
 }
 
-/* El autocompletado del navegador no pinta el campo de vidrio de blanco ni de amarillo. */
-@utility glass-autofill {
+/* El autocompletado del navegador no pinta el campo de celeste ni de amarillo. */
+@utility field-autofill {
   &:-webkit-autofill,
   &:-webkit-autofill:hover,
   &:-webkit-autofill:focus {
-    -webkit-text-fill-color: var(--uno-blanco);
-    caret-color: var(--uno-blanco);
+    -webkit-text-fill-color: var(--foreground);
+    caret-color: var(--foreground);
     transition: background-color 600000s 0s;
   }
 }

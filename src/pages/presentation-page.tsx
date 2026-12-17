@@ -14,7 +14,7 @@ const EVENT_GONE_MESSAGE = 'Ese evento ya no existe.';
 
 function DarkScreen({ children }: { children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center gap-4 bg-noche px-6 text-center text-brand-foreground">
+    <div className="fixed inset-0 flex flex-col items-center justify-center gap-4 bg-grafito px-6 text-center text-brand-foreground">
       {children}
     </div>
   );

@@ -4,7 +4,6 @@ import { sse } from 'msw/sse';
 import { buildImportMessage } from '@/lib/import-message';
 import {
   asistenciaBodySchema,
-  exclusionBodySchema,
   importBodySchema,
   participanteBodySchema,
   participantePatchBodySchema,
@@ -24,14 +23,14 @@ import type {
  * cada evento con búsqueda (sin tildes, por nombre, identidad sin guiones o boleto), filtro, orden
  * por boleto y paginación; alta (con boleto consecutivo, `409` si ya está, `warnings` si la persona
  * existía con otro nombre), edición (con `warnings` si está en varios eventos), asistencia,
- * exclusión, quitar de la lista, y la importación `202` / `409` con su stream SSE.
+ * quitar de la lista, y la importación `202` / `409` con su stream SSE.
  * Exigen la sesión del Admin como el backend (`requireAdmin`): sin ella, 401.
  */
 
 const headers = { 'x-request-id': '4f3c2a1e-9b7d-4c1a-8e2f-0a1b2c3d4e5f' };
 const NOW = '2026-12-09T01:42:00.000Z';
 
-/** Eventos de `events.handlers.ts` con lista: la "Fiesta de fin de año" y el "Día de la familia UNO". */
+/** Eventos de `events.handlers.ts` con lista: la "Fiesta de fin de año" y el "Día de la familia Axis". */
 export const MOCK_EVENT_ID = '00000000-0000-4000-8000-000000000e01';
 export const MOCK_OTHER_EVENT_ID = '00000000-0000-4000-8000-000000000e02';
 
@@ -487,37 +486,11 @@ export const setAttendanceHandler = http.put(
   },
 );
 
-export const setExclusionHandler = http.put(
-  `${BASE}/:participanteId/exclusion`,
-  async ({ request, params }) => {
-    if (!sessionOpen) return unauthorized();
-    const eventoId = String(params.eventoId);
-    if (!knownEvent(eventoId)) return eventNotFound();
-    const target = inEvent(eventoId).find((item) => item.id === params.participanteId);
-    if (!target) return participantNotFound();
-    const body: unknown = await request.json().catch(() => undefined);
-    const parsed = exclusionBodySchema.safeParse(body);
-    if (!parsed.success) return validationFail(parsed.error.issues);
-
-    const updated: Entry = parsed.data.excluido
-      ? {
-          ...target,
-          excluido: true,
-          exclusion: { motivo: parsed.data.motivo, fecha: new Date().toISOString() },
-        }
-      : { ...target, excluido: false, exclusion: null };
-    replaceEntry(updated);
-    return ok(
-      200,
-      parsed.data.excluido ? 'Excluido del sorteo' : 'Incluido en el sorteo',
-      parsed.data.excluido ? 'Excluido del sorteo.' : 'Incluido en el sorteo.',
-      { participante: stripEvent(updated) },
-    );
-  },
-);
-
-/** Participante que el mock no deja quitar de la lista (ganó un premio: `409`). */
-export const MOCK_WINNER_PARTICIPANT_ID = '00000000-0000-4000-9000-000000001005';
+/**
+ * Participante que el mock no deja quitar de la lista: `409` con el `title` y el `message` del
+ * backend (que lo sigue respondiendo para quien tiene un premio de antes).
+ */
+export const MOCK_LOCKED_PARTICIPANT_ID = '00000000-0000-4000-9000-000000001005';
 
 export const removeParticipantHandler = http.delete(`${BASE}/:participanteId`, ({ params }) => {
   if (!sessionOpen) return unauthorized();
@@ -525,7 +498,7 @@ export const removeParticipantHandler = http.delete(`${BASE}/:participanteId`, (
   if (!knownEvent(eventoId)) return eventNotFound();
   const target = inEvent(eventoId).find((item) => item.id === params.participanteId);
   if (!target) return participantNotFound();
-  if (target.id === MOCK_WINNER_PARTICIPANT_ID) {
+  if (target.id === MOCK_LOCKED_PARTICIPANT_ID) {
     return fail(409, 'No se puede quitar de la lista', 'Ganó un premio en este evento.');
   }
   entries = entries.filter((item) => item.id !== target.id);
@@ -726,7 +699,6 @@ export const eventParticipantsHandlers = [
   createParticipantHandler,
   updateParticipantHandler,
   setAttendanceHandler,
-  setExclusionHandler,
   removeParticipantHandler,
   startImportHandler,
   getImportHandler,

@@ -27,8 +27,8 @@ function publicPath(evento: Evento): string {
 }
 
 /**
- * Bloque de fecha: el día grande, el mes abreviado y el año si no es el actual. Amarillo con texto
- * azul UNO en los próximos; hielo en los anteriores. Es decorativo: la fecha completa va en `sr-only`.
+ * Bloque de fecha: el día grande, el mes abreviado y el año si no es el actual. Cobre con texto
+ * blanco en los próximos; Mármol en los anteriores. Es decorativo: la fecha completa va en `sr-only`.
  */
 export function DateBlock({
   eventDate,

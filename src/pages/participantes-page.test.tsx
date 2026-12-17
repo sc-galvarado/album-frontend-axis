@@ -46,7 +46,7 @@ function bodyNames() {
   return within(screen.getByRole('table'))
     .getAllByRole('row')
     .slice(1)
-    .map((row) => within(row).getAllByRole('cell')[1]?.textContent);
+    .map((row) => within(row).getAllByRole('cell')[0]?.textContent);
 }
 
 function eventFixture(id: string, name: string, eventDate: string): Evento {
@@ -129,7 +129,7 @@ describe('/admin/participantes', () => {
       const options = within(picker).getAllByRole('option');
       expect(options.map((option) => option.textContent)).toEqual([
         'Fiesta de fin de año · 20 dic 2026',
-        'Día de la familia UNO · 4 oct 2026',
+        'Día de la familia Axis · 4 oct 2026',
       ]);
       expect(within(picker).getByRole('group', { name: 'Próximos' })).toBeInTheDocument();
       expect(within(picker).getByRole('group', { name: 'Anteriores' })).toBeInTheDocument();
@@ -139,25 +139,18 @@ describe('/admin/participantes', () => {
       expect(await screen.findByText('José Ramírez')).toBeInTheDocument();
       expect(screen.queryByText('Beto Mejía')).not.toBeInTheDocument();
       expect(router.state.location.search).toEqual({ evento: MOCK_OTHER_EVENT_ID });
-      expect(screen.getByLabelText('Buscar por nombre, identidad o boleto')).toHaveValue('');
+      expect(screen.getByLabelText('Buscar por nombre o identidad')).toHaveValue('');
       expect(screen.getByRole('radio', { name: 'Todos' })).toHaveAttribute('data-state', 'on');
     });
   });
 
   describe('lista', () => {
-    it('muestra la tabla por boleto, con asistencia y sorteo de cada participante', async () => {
+    it('muestra la tabla con nombre, identidad y asistencia (sin boleto ni sorteo)', async () => {
       await openList();
       const headers = within(screen.getByRole('table'))
         .getAllByRole('columnheader')
         .map((header) => header.textContent);
-      expect(headers).toEqual([
-        'Boleto',
-        'Nombre',
-        'Identidad',
-        'Asistencia',
-        'Sorteo',
-        'Acciones',
-      ]);
+      expect(headers).toEqual(['Nombre', 'Identidad', 'Asistencia', 'Acciones']);
       expect(bodyNames()).toEqual([
         'Ana Torres',
         'Beto Mejía',
@@ -167,15 +160,13 @@ describe('/admin/participantes', () => {
       ]);
 
       const ana = rowOf('Ana Torres');
-      expect(within(ana).getByText('#001')).toHaveClass('tabular-nums', 'font-black');
+      expect(within(ana).queryByText('#001')).not.toBeInTheDocument();
       expect(within(ana).getByText('0801-1990-01234')).toHaveClass('tabular-nums');
       expect(
         within(ana).getByRole('button', { name: 'Marcar presente a Ana Torres' }),
       ).toBeInTheDocument();
-      expect(
-        within(ana).getByRole('switch', { name: 'Excluir a Ana Torres del sorteo' }),
-      ).toBeChecked();
-      expect(within(ana).getByText('Participa en los sorteos')).toBeInTheDocument();
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+      expect(screen.queryByText(/sorteo/i)).not.toBeInTheDocument();
 
       // Presente con hora, y por QR.
       expect(
@@ -188,14 +179,6 @@ describe('/admin/participantes', () => {
           name: 'Deshacer presente de Carla Ramos',
         }),
       ).toBeInTheDocument();
-
-      // Excluido: el motivo debajo y el switch apagado.
-      const diego = rowOf('Diego Paz');
-      expect(within(diego).getByText('Excluido')).toBeInTheDocument();
-      expect(within(diego).getByText(/Organizador del evento · /)).toBeInTheDocument();
-      expect(
-        within(diego).getByRole('switch', { name: 'Incluir a Diego Paz en el sorteo' }),
-      ).not.toBeChecked();
     });
 
     it('el resumen dice cuántos llegaron, con la barra y los números chicos', async () => {
@@ -207,7 +190,8 @@ describe('/admin/participantes', () => {
       expect(bar).toHaveAttribute('aria-valuemax', '5');
       expect(within(resumen).getByText('Invitados').previousElementSibling).toHaveTextContent('3');
       expect(within(resumen).getByText('Presentes').previousElementSibling).toHaveTextContent('2');
-      expect(within(resumen).getByText('Excluidos').previousElementSibling).toHaveTextContent('1');
+      expect(within(resumen).queryByText('Excluidos')).not.toBeInTheDocument();
+      expect(within(resumen).queryByText('Ganadores')).not.toBeInTheDocument();
     });
 
     it('sin participantes el resumen y la lista lo dicen', async () => {
@@ -224,7 +208,7 @@ describe('/admin/participantes', () => {
       expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     });
 
-    it('el filtro elegido se ve seleccionado en azul UNO', async () => {
+    it('el filtro elegido se ve seleccionado en el color de la marca (Cobre)', async () => {
       await openList();
       const group = screen.getByLabelText('Filtrar por estado');
       const todos = within(group).getByRole('radio', { name: 'Todos' });
@@ -239,7 +223,6 @@ describe('/admin/participantes', () => {
     it.each([
       ['Invitados', 'invitados', ['Ana Torres', 'Diego Paz', 'Elena Cruz']],
       ['Presentes', 'presentes', ['Beto Mejía', 'Carla Ramos']],
-      ['Excluidos', 'excluidos', ['Diego Paz']],
     ])('el filtro %s lista a quien corresponde y queda en la URL', async (label, estado, names) => {
       const { router } = await openList();
       const user = userEvent.setup();
@@ -253,12 +236,14 @@ describe('/admin/participantes', () => {
       expect(await screen.findByText('Nadie coincide con la búsqueda.')).toBeInTheDocument();
     });
 
-    it('buscar un boleto exacto deja ese resultado primero', async () => {
-      await openPage(`${EVENT_PATH}&buscar=3`);
-      await screen.findByText('Carla Ramos');
-      // El `3` también está en la identidad de Ana: el boleto #003 va primero.
-      expect(bodyNames()[0]).toBe('Carla Ramos');
-      expect(screen.getByLabelText('Buscar por nombre, identidad o boleto')).toHaveValue('3');
+    it('solo ofrece los filtros Todos, Invitados y Presentes', async () => {
+      await openList();
+      const group = screen.getByLabelText('Filtrar por estado');
+      expect(
+        within(group)
+          .getAllByRole('radio')
+          .map((radio) => radio.textContent),
+      ).toEqual(['Todos', 'Invitados', 'Presentes']);
     });
 
     it('la búsqueda ignora tildes', async () => {
@@ -323,7 +308,7 @@ describe('/admin/participantes', () => {
       // Timers falsos desde aquí: el debounce se prueba por tiempo simulado, no por el reloj real.
       vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
       vi.setSystemTime(TODAY);
-      fireEvent.change(screen.getByLabelText('Buscar por nombre, identidad o boleto'), {
+      fireEvent.change(screen.getByLabelText('Buscar por nombre o identidad'), {
         target: { value: 'torres' },
       });
       // A los 299 ms la URL sigue igual; a los 300 ms cambia.
@@ -356,7 +341,7 @@ describe('/admin/participantes', () => {
       expect(await screen.findByText('Página 1 de 1 · 2 participantes')).toBeInTheDocument();
     });
 
-    it('en móvil las filas pasan a tarjetas con el boleto grande y "Marcar presente" a lo ancho', async () => {
+    it('en móvil las filas pasan a tarjetas con el nombre y "Marcar presente" a lo ancho', async () => {
       vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
       await openPage();
       const cards = await screen.findByRole('list', { name: 'Participantes' });
@@ -364,7 +349,8 @@ describe('/admin/participantes', () => {
       expect(items).toHaveLength(5);
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
       const ana = items[0]!;
-      expect(within(ana).getByText('#001')).toHaveClass('text-3xl', 'font-black');
+      expect(within(ana).getByText('Ana Torres')).toBeInTheDocument();
+      expect(within(ana).queryByText('#001')).not.toBeInTheDocument();
       const mark = within(ana).getByRole('button', { name: 'Marcar presente a Ana Torres' });
       expect(mark).toHaveClass('w-full', 'h-11');
     });
@@ -451,78 +437,6 @@ describe('/admin/participantes', () => {
     });
   });
 
-  describe('sorteo', () => {
-    it('apagar el switch pide el motivo (3 a 200) y al excluir se ve en la fila', async () => {
-      await openList();
-      const user = userEvent.setup();
-      await user.click(screen.getByRole('switch', { name: 'Excluir a Ana Torres del sorteo' }));
-      const dialog = await screen.findByRole('dialog', { name: 'Excluir del sorteo' });
-
-      // Obligatorio.
-      await user.click(within(dialog).getByRole('button', { name: 'Excluir' }));
-      expect(
-        await within(dialog).findByText('Escribí el motivo (3 a 200 caracteres).'),
-      ).toBeInTheDocument();
-
-      await user.type(within(dialog).getByLabelText('Motivo'), 'Es familiar de un organizador');
-      await user.click(within(dialog).getByRole('button', { name: 'Excluir' }));
-
-      expect(await screen.findByText('Excluido del sorteo')).toBeInTheDocument();
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      const ana = rowOf('Ana Torres');
-      expect(await within(ana).findByText('Excluido')).toBeInTheDocument();
-      expect(within(ana).getByText(/Es familiar de un organizador · /)).toBeInTheDocument();
-      expect(
-        within(ana).getByRole('switch', { name: 'Incluir a Ana Torres en el sorteo' }),
-      ).not.toBeChecked();
-    });
-
-    it('un motivo muy corto no se manda', async () => {
-      await openList();
-      const user = userEvent.setup();
-      await user.click(screen.getByRole('switch', { name: 'Excluir a Ana Torres del sorteo' }));
-      const dialog = await screen.findByRole('dialog', { name: 'Excluir del sorteo' });
-      await user.type(within(dialog).getByLabelText('Motivo'), 'ab');
-      await user.click(within(dialog).getByRole('button', { name: 'Excluir' }));
-      expect(
-        await within(dialog).findByText('Escribí el motivo (3 a 200 caracteres).'),
-      ).toBeInTheDocument();
-      expect(screen.queryByText('Excluido del sorteo')).not.toBeInTheDocument();
-    });
-
-    it('cancelar el diálogo deja el switch encendido y no manda nada', async () => {
-      let calls = 0;
-      server.events.on('request:start', ({ request }) => {
-        if (request.method === 'PUT') calls += 1;
-      });
-      await openList();
-      const user = userEvent.setup();
-      await user.click(screen.getByRole('switch', { name: 'Excluir a Ana Torres del sorteo' }));
-      const dialog = await screen.findByRole('dialog', { name: 'Excluir del sorteo' });
-      await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(screen.getByRole('switch', { name: 'Excluir a Ana Torres del sorteo' })).toBeChecked();
-      expect(calls).toBe(0);
-      server.events.removeAllListeners();
-    });
-
-    it('encender a un excluido lo incluye directo', async () => {
-      await openList();
-      const user = userEvent.setup();
-      await user.click(screen.getByRole('switch', { name: 'Incluir a Diego Paz en el sorteo' }));
-      expect(await screen.findByText('Incluido en el sorteo')).toBeInTheDocument();
-      await waitFor(() =>
-        expect(
-          within(rowOf('Diego Paz')).getByRole('switch', {
-            name: 'Excluir a Diego Paz del sorteo',
-          }),
-        ).toBeChecked(),
-      );
-      expect(within(rowOf('Diego Paz')).queryByText('Excluido')).not.toBeInTheDocument();
-      expect(within(rowOf('Diego Paz')).queryByText(/Organizador/)).not.toBeInTheDocument();
-    });
-  });
-
   describe('alta', () => {
     async function openAdd() {
       await openList();
@@ -537,22 +451,49 @@ describe('/admin/participantes', () => {
       await user.type(within(dialog).getByLabelText('Identidad'), identidad);
     }
 
-    it('el botón es el primario amarillo; agrega con el boleto siguiente y cierra el modal', async () => {
+    it('el botón es el primario (Cobre); agrega a la lista y cierra el modal', async () => {
+      let body: unknown;
+      server.events.on('request:start', async ({ request }) => {
+        if (request.method === 'POST' && request.url.endsWith('/participantes')) {
+          body = await request.clone().json();
+        }
+      });
       await openList();
-      // Primario (amarillo con texto azul UNO), como "Nuevo evento".
+      // Primario (Cobre con texto blanco), como "Nuevo evento".
       const header = screen.getByRole('button', { name: 'Agregar participante' });
       expect(header).toHaveAttribute('data-variant', 'default');
       const user = userEvent.setup();
       await user.click(header);
       const dialog = await screen.findByRole('dialog', { name: 'Agregar participante' });
       await fill(user, dialog, 'Carla Núñez', '0801199911111');
-      expect(within(dialog).getByLabelText('Identidad')).toHaveValue('0801199911111');
+      // Se escribe con guiones (solo dígitos: se ponen en vivo)…
+      expect(within(dialog).getByLabelText('Identidad')).toHaveValue('0801-1999-11111');
       await user.click(within(dialog).getByRole('button', { name: 'Agregar participante' }));
 
       expect(await screen.findByText('Participante agregado')).toBeInTheDocument();
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(within(rowOf('Carla Núñez')).getByText('#006')).toBeInTheDocument();
+      // …a la API va sin guiones, y la lista la vuelve a mostrar con guiones.
+      expect(body).toEqual({ name: 'Carla Núñez', identidad: '0801199911111' });
+      expect(rowOf('Carla Núñez')).toHaveTextContent('0801-1999-11111');
       expect(screen.getByText('2 de 6 llegaron')).toBeInTheDocument();
+      server.events.removeAllListeners();
+    });
+
+    it('una identidad con letras queda como se escribe y va sin guiones', async () => {
+      let body: unknown;
+      server.events.on('request:start', async ({ request }) => {
+        if (request.method === 'POST' && request.url.endsWith('/participantes')) {
+          body = await request.clone().json();
+        }
+      });
+      const { user, dialog } = await openAdd();
+      await fill(user, dialog, 'Carla Núñez', 'ab-12345');
+      expect(within(dialog).getByLabelText('Identidad')).toHaveValue('ab-12345');
+      await user.click(within(dialog).getByRole('button', { name: 'Agregar participante' }));
+      expect(await screen.findByText('Participante agregado')).toBeInTheDocument();
+      expect(body).toEqual({ name: 'Carla Núñez', identidad: 'AB12345' });
+      expect(rowOf('Carla Núñez')).toHaveTextContent('AB12345');
+      server.events.removeAllListeners();
     });
 
     it('un 409 "Ya está en la lista" va en el campo identidad', async () => {
@@ -634,6 +575,26 @@ describe('/admin/participantes', () => {
       expect(await screen.findByText('Ana Torres Díaz')).toBeInTheDocument();
     });
 
+    it('editar abre la identidad con guiones y la manda sin ellos', async () => {
+      let body: unknown;
+      server.events.on('request:start', async ({ request }) => {
+        if (request.method === 'PATCH') body = await request.clone().json();
+      });
+      await openList();
+      const user = await openMenu('Beto Mejía', 'Editar');
+      const dialog = await screen.findByRole('dialog', { name: 'Editar participante' });
+      const identidad = within(dialog).getByLabelText('Identidad');
+      expect(identidad).toHaveValue('0801-1985-05678');
+      await user.clear(identidad);
+      await user.type(identidad, '0801198505679');
+      expect(identidad).toHaveValue('0801-1985-05679');
+      await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+      expect(await screen.findByText('Participante actualizado')).toBeInTheDocument();
+      expect(body).toEqual({ name: 'Beto Mejía', identidad: '0801198505679' });
+      expect(rowOf('Beto Mejía')).toHaveTextContent('0801-1985-05679');
+      server.events.removeAllListeners();
+    });
+
     it('editar a una identidad repetida muestra el 409 en el campo', async () => {
       await openList();
       const user = await openMenu('Beto Mejía', 'Editar');
@@ -671,13 +632,13 @@ describe('/admin/participantes', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
 
-    it('quitar de la lista pide confirmación con el boleto y quita al participante', async () => {
+    it('quitar de la lista pide confirmación y quita al participante', async () => {
       await openList();
       const user = await openMenu('Ana Torres', 'Quitar de la lista');
       const dialog = await screen.findByRole('alertdialog');
       expect(dialog).toHaveTextContent('¿Quitar a Ana Torres de la lista?');
       expect(dialog).toHaveTextContent(
-        'Se quita a Ana Torres de la lista de este evento. Su boleto #001 no se vuelve a usar.',
+        'Se quita a Ana Torres de la lista de este evento. Ya no va a poder entrar.',
       );
       await user.click(within(dialog).getByRole('button', { name: 'Quitar de la lista' }));
       expect(await screen.findByText('Participante quitado de la lista')).toBeInTheDocument();
@@ -685,7 +646,7 @@ describe('/admin/participantes', () => {
       expect(screen.getByText('2 de 4 llegaron')).toBeInTheDocument();
     });
 
-    it('quitar a alguien que ganó un premio (409) muestra title y message', async () => {
+    it('si la API no deja quitarlo (409) muestra title y message', async () => {
       await openList();
       const user = await openMenu('Elena Cruz', 'Quitar de la lista');
       const dialog = await screen.findByRole('alertdialog');
@@ -823,6 +784,9 @@ describe('/admin/participantes', () => {
       }
       expect(within(dialog).getByText('Identidad inválida')).toBeInTheDocument();
       expect(within(dialog).getByText('Repetida en la fila 2')).toBeInTheDocument();
+      // La identidad de los avisos se muestra con guiones si son 13 dígitos; si no, tal cual.
+      expect(within(dialog).getByText('0801-1999-11111')).toBeInTheDocument();
+      expect(within(dialog).getByText('123')).toBeInTheDocument();
       expect(within(dialog).getByText('y 7 más')).toBeInTheDocument();
       expect(
         within(dialog).getByRole('button', { name: /Descargar avisos \(CSV\)/ }),
@@ -881,7 +845,7 @@ describe('/admin/participantes', () => {
       expect(FakeEventSource.last.url).toBe('/api/participantes/importaciones/imp-otro/eventos');
       expect(
         await within(dialog).findByText(
-          'Hay una importación en curso en Día de la familia UNO. Esperá a que termine.',
+          'Hay una importación en curso en Día de la familia Axis. Esperá a que termine.',
         ),
       ).toBeInTheDocument();
       act(() =>

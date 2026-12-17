@@ -1,5 +1,5 @@
 /**
- * Lo común de la lectura de planillas en el navegador (participantes y premios): las celdas, los
+ * Lo común de la lectura de planillas en el navegador (la lista de participantes): las celdas, los
  * encabezados sin tildes ni mayúsculas, la búsqueda del encabezado en las primeras filas y los
  * mensajes de archivo.
  */

@@ -4,9 +4,11 @@ import { CircleAlert, Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { LogoAxis } from '@/components/brand/logo-axis';
+import { BrandCard } from '@/components/registro/brand-card';
+import { PatternLayout } from '@/components/registro/pattern-layout';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import {
   Form,
   FormControl,
@@ -28,7 +30,10 @@ interface LoginAlert {
   message: string;
 }
 
-/** /admin/login: fuera del panel, mobile first, con la marca UNO (fondo azul-uno y logo). */
+/**
+ * /admin/login: fuera del panel, mobile first, con la marca Axis: el mismo fondo del registro
+ * (patrón sobre Mármol) y una tarjeta blanca con el logo.
+ */
 export function AdminLoginPage() {
   const { redirect } = useSearch({ from: '/admin/login' });
   const navigate = useNavigate();
@@ -59,95 +64,86 @@ export function AdminLoginPage() {
   const PasswordIcon = showPassword ? EyeOff : Eye;
 
   return (
-    <main className="flex min-h-[calc(100svh-var(--env-banner-h))] flex-col items-center justify-center gap-8 bg-brand px-4 py-10 text-brand-foreground">
-      {/* El isotipo oficial (SVG con su fondo blanco redondeado): no se redibuja ni se recolorea. */}
-      <img
-        src="/images/brand/logo-uno-isotipo.svg"
-        alt="UNO"
-        width={100}
-        height={100}
-        className="h-auto w-[clamp(4rem,12vw,5.5rem)] shrink-0"
-      />
-      <Card className="w-full max-w-sm gap-5 py-6 text-card-foreground">
-        <CardHeader className="px-5 sm:px-6">
+    <PatternLayout>
+      <BrandCard className="px-5 py-7 sm:px-7">
+        <header className="flex flex-col items-center gap-1 text-center">
+          <LogoAxis className="mb-4" />
           <h1 className="text-2xl font-black tracking-wide text-brand uppercase">Ingresar</h1>
           <p className="text-sm text-muted-foreground">Panel de administración</p>
-        </CardHeader>
-        <CardContent className="px-5 sm:px-6">
-          <Form {...form}>
-            <form
-              noValidate
-              onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}
-              className="flex flex-col gap-5"
-            >
-              {alert && (
-                <Alert variant="destructive">
-                  <CircleAlert />
-                  <AlertTitle>{alert.title}</AlertTitle>
-                  <AlertDescription>{alert.message}</AlertDescription>
-                </Alert>
-              )}
+        </header>
+        <Form {...form}>
+          <form
+            noValidate
+            onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}
+            className="flex flex-col gap-5"
+          >
+            {alert && (
+              <Alert variant="destructive">
+                <CircleAlert />
+                <AlertTitle>{alert.title}</AlertTitle>
+                <AlertDescription>{alert.message}</AlertDescription>
+              </Alert>
+            )}
 
-              <FormField
-                control={form.control}
-                name="username"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Usuario</FormLabel>
+            <FormField
+              control={form.control}
+              name="username"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Usuario</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      className="h-11 text-base"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Contraseña</FormLabel>
+                  <div className="relative">
                     <FormControl>
                       <Input
                         {...field}
-                        autoComplete="username"
-                        autoCapitalize="none"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        className="h-11 text-base"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        className="h-11 pr-12 text-base"
                       />
                     </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((value) => !value)}
+                      className="absolute top-0 right-0 text-muted-foreground"
+                    >
+                      <PasswordIcon />
+                    </Button>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Contraseña</FormLabel>
-                    <div className="relative">
-                      <FormControl>
-                        <Input
-                          {...field}
-                          type={showPassword ? 'text' : 'password'}
-                          autoComplete="current-password"
-                          className="h-11 pr-12 text-base"
-                        />
-                      </FormControl>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                        aria-pressed={showPassword}
-                        onClick={() => setShowPassword((value) => !value)}
-                        className="absolute top-0 right-0 text-muted-foreground"
-                      >
-                        <PasswordIcon />
-                      </Button>
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <Button type="submit" size="lg" disabled={isPending} className="w-full">
-                {isPending ? 'Ingresando…' : 'Iniciar sesión'}
-              </Button>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
-    </main>
+            <Button type="submit" size="lg" disabled={isPending} className="w-full">
+              {isPending ? 'Ingresando…' : 'Iniciar sesión'}
+            </Button>
+          </form>
+        </Form>
+      </BrandCard>
+    </PatternLayout>
   );
 }

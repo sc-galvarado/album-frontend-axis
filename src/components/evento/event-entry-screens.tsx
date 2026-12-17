@@ -3,25 +3,25 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RotateCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { LogoUnoBadge } from '@/components/brand/logo-uno';
-import { GlassCard } from '@/components/registro/glass-card';
-import { SkyLayout } from '@/components/registro/sky-layout';
+import { LogoAxis } from '@/components/brand/logo-axis';
+import { BrandCard } from '@/components/registro/brand-card';
+import { PatternLayout } from '@/components/registro/pattern-layout';
 import { Button } from '@/components/ui/button';
 import { participantKeys } from '@/queries/participants/participants.queries';
 import { useParticipantStore } from '@/store/participant.store';
 
-/** Pantalla de vidrio sobre el fondo del registro, con el logo oficial (los avisos de la entrada). */
+/** Tarjeta blanca sobre el fondo del registro, con el logo oficial (los avisos de la entrada). */
 function EntryScreen({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <SkyLayout>
-      <GlassCard className="motion-safe:animate-in motion-safe:fade-in">
+    <PatternLayout>
+      <BrandCard className="motion-safe:animate-in motion-safe:fade-in">
         <header className="flex flex-col items-center gap-4 text-center">
-          <LogoUnoBadge />
+          <LogoAxis />
           <h1 className="text-2xl leading-tight font-bold">{title}</h1>
         </header>
         {children}
-      </GlassCard>
-    </SkyLayout>
+      </BrandCard>
+    </PatternLayout>
   );
 }
 
@@ -29,7 +29,7 @@ function MyAlbumsLink() {
   return (
     <Link
       to="/"
-      className="mx-auto flex h-11 w-fit items-center rounded-full px-4 text-sm font-medium text-white/90 underline underline-offset-4 outline-none hover:text-white focus-visible:ring-[3px] focus-visible:ring-white/60"
+      className="mx-auto flex h-11 w-fit items-center rounded-full px-4 text-sm font-medium text-secondary underline underline-offset-4 outline-none hover:text-secondary/80 focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       Ver mis álbumes
     </Link>
@@ -68,7 +68,7 @@ export function NotListedScreen({
 
   return (
     <EntryScreen title="No estás en la lista">
-      <div className="flex flex-col gap-2 text-center text-sm leading-relaxed text-white/90">
+      <div className="flex flex-col gap-2 text-center text-sm leading-relaxed text-muted-foreground">
         <p>{message}</p>
         {participante && <p>Te registraste como {participante.name}.</p>}
       </div>
@@ -86,7 +86,7 @@ export function NotListedScreen({
 export function EventUnavailableScreen() {
   return (
     <EntryScreen title="Este evento ya no está disponible">
-      <p className="text-center text-sm leading-relaxed text-white/90">
+      <p className="text-center text-sm leading-relaxed text-muted-foreground">
         Puede que lo hayan cambiado o eliminado.
       </p>
       <MyAlbumsLink />
@@ -107,7 +107,7 @@ export function EventLoadErrorScreen({
   return (
     <EntryScreen title={title}>
       <div role="alert" className="flex flex-col gap-4">
-        <p className="text-center text-sm leading-relaxed text-white/90">{message}</p>
+        <p className="text-center text-sm leading-relaxed text-muted-foreground">{message}</p>
         <Button type="button" size="lg" onClick={onRetry} className="w-full">
           <RotateCw />
           Reintentar

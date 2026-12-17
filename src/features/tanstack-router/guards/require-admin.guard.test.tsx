@@ -10,8 +10,8 @@ import { renderApp } from '@/test/render-app';
 describe('rutas protegidas', () => {
   it.each([
     ['/admin/eventos', '/admin/eventos'],
-    ['/admin/sorteos/3/bloques', '/admin/sorteos/3/bloques'],
-    ['/tombola/3', '/tombola/3'],
+    ['/admin/participantes', '/admin/participantes'],
+    ['/admin/presentacion/3', '/admin/presentacion/3'],
   ])('sin sesión, %s manda a /admin/login?redirect=…', async (path, redirect) => {
     const { router } = renderApp(path);
     expect(await screen.findByRole('heading', { level: 1, name: 'Ingresar' })).toBeInTheDocument();

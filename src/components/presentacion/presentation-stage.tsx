@@ -1,7 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 
-import { LogoUnoBadge } from '@/components/brand/logo-uno';
+import { LogoAxis } from '@/components/brand/logo-axis';
 import {
   EXIT_LINK_CLASS,
   ExitIcon,
@@ -149,7 +149,7 @@ export function PresentationStage({ source, data, onReload, exitLink }: Props) {
       data-testid="presentation"
       data-count={queue.order.length}
       className={cn(
-        'fixed inset-0 touch-pan-y overflow-hidden bg-noche text-brand-foreground select-none',
+        'fixed inset-0 touch-pan-y overflow-hidden bg-grafito text-brand-foreground select-none',
         !visible && 'cursor-none',
       )}
       onPointerMove={(event) => {
@@ -175,7 +175,7 @@ export function PresentationStage({ source, data, onReload, exitLink }: Props) {
             onError={() => dispatch({ type: 'remove', id: foto.id })}
             className="absolute inset-0 size-full animate-[slideFade_500ms_ease-out] object-contain"
           />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-noche/90 via-noche/60 to-transparent px-6 pt-20 pb-8 md:px-12">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-grafito/90 via-grafito/60 to-transparent px-6 pt-20 pb-8 md:px-12">
             {foto.descripcion && (
               <p
                 data-testid="slide-description"
@@ -196,15 +196,15 @@ export function PresentationStage({ source, data, onReload, exitLink }: Props) {
         </div>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-3 bg-gradient-to-b from-noche/80 to-transparent p-4">
-        <LogoUnoBadge size="sm" className="size-9 rounded-lg" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-3 bg-gradient-to-b from-grafito/80 to-transparent p-4">
+        <LogoAxis size="sm" />
         <p className="min-w-0 truncate text-sm font-bold md:text-lg">{data.evento.name}</p>
       </div>
 
       {paused && (
         <p
           data-testid="paused-mark"
-          className="absolute top-16 right-4 rounded-full bg-noche/70 px-3 py-1 text-xs font-bold tracking-wider uppercase"
+          className="absolute top-16 right-4 rounded-full bg-grafito/70 px-3 py-1 text-xs font-bold tracking-wider uppercase"
         >
           En pausa
         </p>
@@ -215,7 +215,7 @@ export function PresentationStage({ source, data, onReload, exitLink }: Props) {
         data-status={status}
         role="status"
         className={cn(
-          'absolute top-4 right-4 rounded-full bg-noche/70 px-3 py-1 text-xs font-medium transition-opacity',
+          'absolute top-4 right-4 rounded-full bg-grafito/70 px-3 py-1 text-xs font-medium transition-opacity',
           !visible && status !== 'reconectando' && 'opacity-0',
         )}
       >

@@ -61,7 +61,7 @@ describe('/evento/$slug/subir', () => {
     await openSubir();
     // El nombre del evento está en la cabecera y en el bloque de la pantalla.
     expect(screen.getAllByText('Fiesta de fin de año')).toHaveLength(2);
-    expect(screen.getByText('Cena y sorteos con todo el equipo.')).toBeInTheDocument();
+    expect(screen.getByText('Cena y fotos con todo el equipo.')).toBeInTheDocument();
     const camera = screen.getByLabelText('Tomar foto');
     expect(camera).toHaveAttribute('accept', 'image/*');
     expect(camera).toHaveAttribute('capture', 'environment');
@@ -75,8 +75,9 @@ describe('/evento/$slug/subir', () => {
     expect(
       screen.queryByText('Las fotos siguen subiendo aunque salgas de esta pantalla.'),
     ).not.toBeInTheDocument();
-    // El chip del boleto sigue en la cabecera del evento.
-    expect(screen.getByRole('link', { name: 'Boleto #012' })).toBeInTheDocument();
+    // La cabecera del evento sigue arriba, sin boleto.
+    expect(screen.getByRole('banner')).toHaveTextContent('Fiesta de fin de año');
+    expect(screen.queryByText(/boleto/i)).not.toBeInTheDocument();
   });
 
   it('elegir dos fotos: las sube de a una, las marca Compartida y avisa "2 fotos compartidas"', async () => {

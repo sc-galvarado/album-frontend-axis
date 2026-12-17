@@ -10,7 +10,6 @@ import {
   setMockSession,
 } from '@/mocks/handlers/auth.handlers';
 import { MOCK_EVENT_ID } from '@/mocks/handlers/event-participants.handlers';
-import { seedRaffle } from '@/mocks/handlers/raffles.handlers';
 import { server } from '@/mocks/node';
 import { useAuthStore } from '@/store/auth.store';
 import { renderApp } from '@/test/render-app';
@@ -32,13 +31,14 @@ describe('/admin/login', () => {
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'password');
   });
 
-  it('usa el isotipo oficial en SVG como logo', async () => {
+  it('usa el logo oficial de Axis sobre el fondo del patrón', async () => {
     renderApp('/admin/login');
     await screen.findByRole('heading', { level: 1, name: 'Ingresar' });
-    expect(screen.getByRole('img', { name: 'UNO' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: 'Axis Urbana Honduras' })).toHaveAttribute(
       'src',
-      '/images/brand/logo-uno-isotipo.svg',
+      '/images/brand/logo-axis.jpg',
     );
+    expect(screen.getByTestId('pattern-background')).toBeInTheDocument();
   });
 
   it('el botón del ojo muestra y oculta la contraseña', async () => {
@@ -147,10 +147,12 @@ describe('/admin/login', () => {
   });
 
   it('con éxito vuelve al redirect de la URL', async () => {
-    const { router } = renderApp('/admin/login?redirect=%2Fadmin%2Fsorteos');
+    const { router } = renderApp('/admin/login?redirect=%2Fadmin%2Fparticipantes');
     await fillAndSubmit(MOCK_ADMIN_USERNAME, MOCK_ADMIN_PASSWORD);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sorteos' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/admin/sorteos');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Participantes' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin/participantes');
   });
 
   it('ignora un redirect externo y va a /admin/eventos', async () => {
@@ -163,12 +165,12 @@ describe('/admin/login', () => {
 
   it('si ya hay sesión, salta el formulario y va al redirect', async () => {
     setMockSession(true);
-    const sorteo = seedRaffle(MOCK_EVENT_ID, { nombre: 'Sorteo de cierre', estado: 'abierto' });
-    const { router } = renderApp(`/admin/login?redirect=%2Ftombola%2F${sorteo.id}`);
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Sorteo de cierre' }),
-    ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/tombola/${sorteo.id}`);
+    const { router } = renderApp(
+      `/admin/login?redirect=${encodeURIComponent(`/admin/eventos/${MOCK_EVENT_ID}/fotos`)}`,
+    );
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/admin/eventos/${MOCK_EVENT_ID}/fotos`),
+    );
   });
 
   it('si ya hay sesión y no hay redirect, va a /admin/eventos', async () => {

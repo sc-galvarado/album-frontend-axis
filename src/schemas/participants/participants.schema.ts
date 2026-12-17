@@ -6,13 +6,16 @@
  */
 import { z } from 'zod';
 
+import { normalizeIdentidad } from '@/lib/identidad';
+
 export const IDENTIDAD_MESSAGE = 'Escribí una identidad válida.';
 export const NAME_MESSAGE = 'Escribí tu nombre.';
 
 /**
  * Identidad: texto libre (feature 5, fase 2, "Feature 5, fase 2: identidad libre" del contrato).
- * Letras, dígitos y guiones, de 1 a 30 caracteres, con alguna letra o dígito; se guarda como se
- * escribió, sin espacios en los extremos y en mayúsculas.
+ * Letras, dígitos y guiones, de 1 a 30 caracteres, con alguna letra o dígito (la regla del backend).
+ * A la API va sin guiones ni espacios y en mayúsculas (`normalizeIdentidad`): `0801-1997-04643` se
+ * manda como `0801199704643`. En pantalla se muestra con guiones (`formatIdentidad`).
  */
 export const identidadSchema = z
   .string({ message: IDENTIDAD_MESSAGE })
@@ -21,7 +24,7 @@ export const identidadSchema = z
     (value) => value.length <= 30 && /^[A-Za-z0-9-]+$/.test(value) && /[A-Za-z0-9]/.test(value),
     { message: IDENTIDAD_MESSAGE },
   )
-  .transform((value) => value.toUpperCase());
+  .transform(normalizeIdentidad);
 
 /** Nombre de un contacto: sin espacios en los extremos, entre 2 y 100 caracteres. */
 export const contactNameSchema = z
@@ -39,7 +42,10 @@ export const registroBodySchema = z.object(
   { message: 'Enviá tu identidad.' },
 );
 
-/** El participante registrado (un contacto). `identidad` siempre con guiones. */
+/**
+ * El participante registrado (un contacto). `identidad` como la guardó el backend: con guiones o sin
+ * ellos (las nuevas van sin guiones); para mostrarla, `formatIdentidad`.
+ */
 export const participanteSchema = z.object({
   id: z.uuid(),
   name: z.string(),

@@ -9,16 +9,12 @@ import type { RankingFila } from '@/types/photos/photos.type';
 
 const EMPTY_MESSAGE = 'Todavía nadie subió fotos';
 
-function boletoOf(boleto: number): string {
-  return `#${String(boleto).padStart(3, '0')}`;
-}
-
 function RankingRow({ fila }: { fila: RankingFila }) {
   const first = fila.posicion === 1;
   return (
     <li
       data-testid="ranking-row"
-      className="flex min-h-11 items-center gap-3 rounded-lg border bg-card px-3 py-2 data-[first=true]:border-primary data-[first=true]:bg-primary data-[first=true]:text-brand"
+      className="flex min-h-11 items-center gap-3 rounded-lg border bg-card px-3 py-2 data-[first=true]:border-primary data-[first=true]:bg-primary data-[first=true]:text-primary-foreground"
       data-first={first}
     >
       <span
@@ -28,9 +24,6 @@ function RankingRow({ fila }: { fila: RankingFila }) {
         {fila.posicion}
       </span>
       <span className="min-w-0 flex-1 truncate font-semibold">{fila.participante.nombre}</span>
-      <span className={first ? 'text-sm' : 'text-sm text-muted-foreground'}>
-        {boletoOf(fila.participante.boleto)}
-      </span>
       <span className="text-sm font-bold whitespace-nowrap">
         {formatNumber(fila.visibles)} {fila.visibles === 1 ? 'foto' : 'fotos'}
       </span>

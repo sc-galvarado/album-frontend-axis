@@ -46,7 +46,7 @@ test('diseño de la pantalla de registro (captura en móvil y escritorio)', asyn
 }, testInfo) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Registro' })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'UNO' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Axis Urbana Honduras' })).toBeVisible();
   await expect(page.getByLabel('Número de identidad', { exact: true })).toBeEditable();
   await expect(page.getByLabel('Nombre completo', { exact: true })).toHaveCount(0);
 

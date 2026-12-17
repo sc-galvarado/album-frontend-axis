@@ -15,7 +15,7 @@ export interface RouterContext {
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
-  head: () => ({ meta: [{ title: 'Álbum UNO' }] }),
+  head: () => ({ meta: [{ title: 'Álbum Axis' }] }),
   component: RootComponent,
   notFoundComponent: NotFoundPage,
   errorComponent: RouteErrorFallback,

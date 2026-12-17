@@ -27,7 +27,7 @@ describe('moderación: los que más fotos subieron', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('muestra el top con posición, nombre, boleto y fotos visibles, y las ocultas al lado', async () => {
+  it('muestra el top con posición, nombre y fotos visibles (sin boleto), y las ocultas al lado', async () => {
     server.use(
       http.get('/api/eventos/:eventoId/fotos/ranking', () =>
         HttpResponse.json({
@@ -58,7 +58,7 @@ describe('moderación: los que más fotos subieron', () => {
     const rows = await screen.findAllByTestId('ranking-row');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('Ana Torres');
-    expect(rows[0]).toHaveTextContent('#047');
+    expect(rows[0]).not.toHaveTextContent('#047');
     expect(rows[0]).toHaveTextContent('12 fotos');
     expect(within(rows[0] as HTMLElement).getByTestId('ranking-hidden')).toHaveTextContent(
       '+2 ocultas',

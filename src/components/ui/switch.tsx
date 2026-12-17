@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { Switch as SwitchPrimitive } from 'radix-ui';
 
 /**
- * Interruptor. Encendido en `secondary` (azul medio), apagado en `input` (borde de control), círculo
+ * Interruptor. Encendido en `secondary` (Jade), apagado en `input` (borde de control), círculo
  * blanco. El pseudo-elemento amplía el área táctil a 44 px de alto.
  */
 function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>) {

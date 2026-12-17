@@ -65,7 +65,7 @@ function initialEvents(): Evento[] {
       id: '00000000-0000-4000-8000-000000000e01',
     },
     {
-      ...evento(2, 'Día de la familia UNO', '2026-10-04', 'dia-de-la-familia-uno', null),
+      ...evento(2, 'Día de la familia Axis', '2026-10-04', 'dia-de-la-familia-axis', null),
       id: MOCK_EVENT_WITH_DATA_ID,
     },
   ];
@@ -82,7 +82,7 @@ export function resetEventsMock(): void {
   sessionOpen = true;
 }
 
-/** Un evento del mock por id (lo usan los mocks de sorteos para la fecha y el nombre). */
+/** Un evento del mock por id (lo usan las pruebas). */
 export function getEventMock(id: string): Evento | undefined {
   return eventos.find((item) => item.id === id);
 }

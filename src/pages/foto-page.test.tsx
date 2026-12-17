@@ -37,8 +37,9 @@ describe('/f/$photoId', () => {
     expect(download).toHaveAttribute('download');
     expect(screen.getByRole('button', { name: 'Foto anterior' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Foto siguiente' })).toBeInTheDocument();
-    // El chip del boleto de la cabecera del evento.
-    expect(await screen.findByRole('link', { name: 'Boleto #012' })).toBeInTheDocument();
+    // La cabecera tiene el logo y no muestra el boleto.
+    expect(screen.getByRole('img', { name: 'Axis Urbana Honduras' })).toBeInTheDocument();
+    expect(screen.queryByText(/boleto/i)).not.toBeInTheDocument();
     expect(newest).toBeTruthy();
   });
 

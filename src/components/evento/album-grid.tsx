@@ -32,7 +32,7 @@ function Tile({ foto, entering, position }: { foto: Foto; entering: boolean; pos
         className="block h-auto w-full object-cover"
       />
       {foto.descripcion && (
-        <span className="absolute inset-x-0 bottom-0 line-clamp-2 bg-noche/70 px-2 py-1.5 text-xs leading-snug text-white">
+        <span className="absolute inset-x-0 bottom-0 line-clamp-2 bg-grafito/70 px-2 py-1.5 text-xs leading-snug text-white">
           {foto.descripcion}
         </span>
       )}

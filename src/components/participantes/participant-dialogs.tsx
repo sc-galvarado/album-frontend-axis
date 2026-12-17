@@ -1,6 +1,4 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
 
 import { ParticipantForm } from '@/components/participantes/participant-form';
 import {
@@ -13,32 +11,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
 import { ResponsiveModal } from '@/components/ui/responsive-modal';
-import { Textarea } from '@/components/ui/textarea';
-import { applyValidationErrors } from '@/features/axios/helpers/apply-validation-errors.helper';
 import { getApiErrorInfo } from '@/features/axios/helpers/api-error.helper';
 import { toastApiError } from '@/features/tanstack-query/query-client';
+import { formatIdentidad } from '@/lib/identidad';
 import {
   useCreateParticipantMutation,
   useRemoveParticipantMutation,
-  useSetExclusionMutation,
   useUpdateParticipantMutation,
 } from '@/mutation/participants/participants.mutation';
-import { exclusionFormSchema } from '@/schemas/participants/event-participants.schema';
-import { formatTicket } from '@/lib/ticket';
-import type {
-  ExclusionFormValues,
-  ParticipanteEvento,
-} from '@/types/participants/event-participants.type';
+import type { ParticipanteEvento } from '@/types/participants/event-participants.type';
 
 /** Agregar a la lista del evento: modal (en móvil, hoja desde abajo) con nombre e identidad. */
 export function AddParticipantDialog({
@@ -57,7 +39,7 @@ export function AddParticipantDialog({
       open={open}
       onOpenChange={(next) => !next && onClose()}
       title="Agregar participante"
-      description="Se suma a la lista de este evento con el siguiente boleto."
+      description="Se suma a la lista de este evento."
     >
       {open && (
         <ParticipantForm
@@ -96,7 +78,7 @@ export function EditParticipantDialog({
           key={participante.id}
           defaultValues={{
             name: participante.persona.name,
-            identidad: participante.persona.identidad,
+            identidad: formatIdentidad(participante.persona.identidad),
           }}
           submitLabel="Guardar"
           pendingLabel="Guardando…"
@@ -113,109 +95,9 @@ export function EditParticipantDialog({
   );
 }
 
-function ExclusionForm({
-  participante,
-  eventoId,
-  onClose,
-}: {
-  participante: ParticipanteEvento;
-  eventoId: string;
-  onClose: () => void;
-}) {
-  const exclude = useSetExclusionMutation(eventoId);
-  const form = useForm<ExclusionFormValues, unknown, { motivo: string }>({
-    resolver: zodResolver(exclusionFormSchema),
-    defaultValues: { motivo: '' },
-  });
-
-  const submit = async ({ motivo }: { motivo: string }) => {
-    try {
-      await exclude.mutateAsync({ id: participante.id, body: { excluido: true, motivo } });
-      onClose();
-    } catch (error) {
-      if (applyValidationErrors(error, form.setError)) return;
-      toastApiError(error);
-      if (getApiErrorInfo(error).status === 404) onClose();
-    }
-  };
-
-  return (
-    <Form {...form}>
-      <form
-        noValidate
-        onSubmit={(event) => void form.handleSubmit(submit)(event)}
-        className="flex flex-col gap-4"
-      >
-        <FormField
-          control={form.control}
-          name="motivo"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Motivo</FormLabel>
-              <FormControl>
-                <Textarea
-                  {...field}
-                  rows={3}
-                  maxLength={200}
-                  placeholder="Por ejemplo: es parte del equipo organizador"
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button type="submit" disabled={form.formState.isSubmitting}>
-            {form.formState.isSubmitting ? 'Excluyendo…' : 'Excluir'}
-          </Button>
-        </div>
-      </form>
-    </Form>
-  );
-}
-
 /**
- * "Excluir del sorteo": el motivo es obligatorio (3 a 200). Cancelar deja todo como estaba (el
- * switch sigue al dato del servidor y vuelve a quedar encendido).
- */
-export function ExcludeParticipantDialog({
-  eventoId,
-  participante,
-  onClose,
-}: {
-  eventoId: string;
-  participante: ParticipanteEvento | null;
-  onClose: () => void;
-}) {
-  return (
-    <ResponsiveModal
-      open={participante !== null}
-      onOpenChange={(open) => !open && onClose()}
-      title="Excluir del sorteo"
-      description={
-        participante
-          ? `${participante.persona.name} deja de participar en los sorteos de este evento. Escribí el motivo.`
-          : undefined
-      }
-    >
-      {participante && (
-        <ExclusionForm
-          key={participante.id}
-          participante={participante}
-          eventoId={eventoId}
-          onClose={onClose}
-        />
-      )}
-    </ResponsiveModal>
-  );
-}
-
-/**
- * Quitar de la lista: la persona no se borra, pero su boleto no se vuelve a usar. Si la API
- * responde `409` (ganó un premio), muestra su `title` y `message`.
+ * Quitar de la lista: la persona no se borra (sigue en Contactos). Si la API responde `409`,
+ * muestra su `title` y `message`.
  */
 export function RemoveParticipantDialog({
   eventoId,
@@ -262,8 +144,7 @@ export function RemoveParticipantDialog({
           <AlertDialogDescription>
             {conflict
               ? conflict.message
-              : participante &&
-                `Se quita a ${name} de la lista de este evento. Su boleto ${formatTicket(participante.boleto)} no se vuelve a usar.`}
+              : `Se quita a ${name} de la lista de este evento. Ya no va a poder entrar.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

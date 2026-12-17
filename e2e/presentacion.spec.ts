@@ -179,7 +179,7 @@ test('el Admin proyecta desde el menú, pasa con las flechas, ve las nuevas y la
     await expect(mobile.page.getByTestId('presentation')).toHaveAttribute('data-count', '2');
     await expect(live(mobile.page)).toHaveAttribute('data-status', 'en-vivo');
     // Sin la cabecera del evento.
-    await expect(mobile.page.getByRole('link', { name: /Boleto/ })).toHaveCount(0);
+    await expect(mobile.page.getByRole('banner')).toHaveCount(0);
   } finally {
     for (const context of contexts) await context.close().catch(() => undefined);
     await api.dispose();

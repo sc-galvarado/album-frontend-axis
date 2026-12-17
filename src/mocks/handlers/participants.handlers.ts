@@ -283,7 +283,7 @@ export function listedEvents(identidad: string): EventoParticipante[] {
     {
       slug: TODAY_EVENT_SLUG,
       name: 'Fiesta de fin de año',
-      description: 'Cena y sorteos con todo el equipo.',
+      description: 'Cena y fotos con todo el equipo.',
       eventDate: todayIso(),
       boleto: 12,
       finalizadoEn: finalizedEvents.get(TODAY_EVENT_SLUG) ?? null,

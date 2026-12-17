@@ -6,11 +6,9 @@ import {
   create,
   remove,
   setAttendance,
-  setExclusion,
   update,
 } from '@/services/participants/participants.service';
 import type {
-  ExclusionBody,
   ParticipanteBody,
   ParticipanteEvento,
   ParticipantePatchBody,
@@ -60,26 +58,11 @@ export function useUpdateParticipantMutation(eventoId: string) {
   });
 }
 
-export function useSetExclusionMutation(eventoId: string) {
-  const invalidate = useInvalidateEvent(eventoId);
-  return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: ExclusionBody }) =>
-      setExclusion(eventoId, id, body),
-    // El 400 del motivo va en el campo del diálogo: lo decide la pantalla.
-    meta: { showToast: false },
-    onSuccess: async (_saved, { body }) => {
-      toast.success(body.excluido ? 'Excluido del sorteo' : 'Incluido en el sorteo');
-      await invalidate();
-    },
-    onError: () => invalidate(),
-  });
-}
-
 export function useRemoveParticipantMutation(eventoId: string) {
   const invalidate = useInvalidateEvent(eventoId);
   return useMutation({
     mutationFn: (id: string) => remove(eventoId, id),
-    // El 409 (ganó un premio) se muestra en el diálogo: lo decide la pantalla.
+    // El 409 se muestra en el diálogo: lo decide la pantalla.
     meta: { showToast: false },
     onSuccess: async () => {
       toast.success('Participante quitado de la lista');

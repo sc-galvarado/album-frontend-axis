@@ -79,8 +79,9 @@ describe('/admin/eventos/$id/fotos', () => {
     expect(within(hidden[0] as HTMLElement).getByText('Oculta')).toBeInTheDocument();
     expect(within(hidden[0] as HTMLElement).getByRole('button', { name: 'Mostrar' })).toBeVisible();
     expect(screen.getAllByRole('button', { name: 'Ocultar' })).toHaveLength(4);
-    // Autor y boleto, y la descripción o "Sin descripción".
-    expect(screen.getAllByText(/ · #\d{3}$/).length).toBeGreaterThan(0);
+    // El autor (sin boleto) y la descripción o "Sin descripción".
+    expect(screen.getAllByText(/^Subida por /).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/#\d{3}/)).not.toBeInTheDocument();
     expect(screen.getAllByText('Sin descripción').length).toBeGreaterThan(0);
     // El enlace para volver (el del menú lateral también se llama Eventos).
     const back = screen.getAllByRole('link', { name: 'Eventos' });

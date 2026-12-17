@@ -172,8 +172,8 @@ export function EventQrDialog({ evento, onClose }: { evento: Evento | null; onCl
 }
 
 /**
- * Finalizar un evento: pide confirmar. Después de finalizar ya no se suben fotos; el álbum, la
- * presentación y los sorteos siguen. Se puede reabrir.
+ * Finalizar un evento: pide confirmar. Después de finalizar ya no se suben fotos; el álbum y la
+ * presentación siguen. Se puede reabrir.
  */
 export function FinalizeEventDialog({
   evento,
@@ -200,8 +200,8 @@ export function FinalizeEventDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>¿Finalizar {evento?.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Ya no se van a poder subir fotos. El álbum, la presentación y los sorteos siguen
-            funcionando. Lo podés reabrir cuando quieras.
+            Ya no se van a poder subir fotos. El álbum y la presentación siguen funcionando. Lo
+            podés reabrir cuando quieras.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

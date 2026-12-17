@@ -3,16 +3,15 @@ import { Link } from '@tanstack/react-router';
 import { Images, RotateCw } from 'lucide-react';
 import { useEffect } from 'react';
 
-import { LogoUnoBadge } from '@/components/brand/logo-uno';
+import { LogoAxis } from '@/components/brand/logo-axis';
 import { FinalizedChip } from '@/components/evento/finalized-chip';
-import { GlassCard } from '@/components/registro/glass-card';
+import { BrandCard } from '@/components/registro/brand-card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getApiErrorInfo } from '@/features/axios/helpers/api-error.helper';
 import { dateBlockParts, isPastDate, todayIso } from '@/lib/event-date';
 import { formatDate } from '@/lib/format';
 import { firstName } from '@/lib/identidad';
-import { formatTicket } from '@/lib/ticket';
 import { cn } from '@/lib/utils';
 import { myEventsOptions, participantKeys } from '@/queries/participants/participants.queries';
 import { useParticipantStore } from '@/store/participant.store';
@@ -20,8 +19,8 @@ import type { EventoParticipante } from '@/types/participants/participants.type'
 
 /**
  * `/` con el teléfono registrado: el listado de los eventos en cuya lista está la persona
- * (`GET /api/participantes/me/eventos`), en una tarjeta de vidrio sobre el mismo fondo que el
- * registro (`SkyLayout`, en la ruta). Sin la animación de entrada del registro: al registrarse, el
+ * (`GET /api/participantes/me/eventos`), en una tarjeta blanca sobre el mismo fondo que el
+ * registro (`PatternLayout`, en la ruta). Sin la animación de entrada del registro: al registrarse, el
  * fondo sigue montado y la tarjeta solo cambia de contenido.
  */
 export function InicioPage() {
@@ -44,10 +43,10 @@ export function InicioPage() {
   }, [errorStatus]);
 
   return (
-    <GlassCard className="motion-safe:animate-in motion-safe:fade-in">
+    <BrandCard className="motion-safe:animate-in motion-safe:fade-in">
       <header className="flex flex-col items-center gap-1 text-center">
-        <LogoUnoBadge className="mb-4" />
-        <p className="text-xs tracking-[0.28em] text-white/85 uppercase">
+        <LogoAxis className="mb-5" />
+        <p className="text-xs tracking-[0.28em] text-muted-foreground uppercase">
           Hola, {firstName(participante?.name ?? '')}
         </p>
         <h1 className="text-3xl font-bold">Álbumes</h1>
@@ -58,9 +57,9 @@ export function InicioPage() {
       ) : eventos.isError ? (
         <div
           role="alert"
-          className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-white/40 bg-white/10 px-6 py-8 text-center"
+          className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-input bg-muted px-6 py-8 text-center"
         >
-          <p className="max-w-xs text-sm leading-relaxed text-white/90">
+          <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
             {getApiErrorInfo(eventos.error).message}
           </p>
           <Button
@@ -73,9 +72,9 @@ export function InicioPage() {
           </Button>
         </div>
       ) : eventos.data.eventos.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-white/40 bg-white/10 px-6 py-8 text-center">
-          <Images aria-hidden="true" className="size-8 text-white/85" />
-          <p className="max-w-xs text-sm leading-relaxed text-white/90">
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-input bg-muted px-6 py-8 text-center">
+          <Images aria-hidden="true" className="size-8 text-muted-foreground" />
+          <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
             Todavía no estás en ningún evento. Cuando el organizador te agregue a uno, aparece acá.
           </p>
         </div>
@@ -88,11 +87,11 @@ export function InicioPage() {
         variant="link"
         size="sm"
         onClick={changePerson}
-        className="mx-auto flex font-normal text-white/85 hover:text-white"
+        className="mx-auto flex font-normal text-muted-foreground hover:text-foreground"
       >
         ¿No sos vos? Cambiar de persona
       </Button>
-    </GlassCard>
+    </BrandCard>
   );
 }
 
@@ -118,13 +117,13 @@ function EventRow({ evento, today }: { evento: EventoParticipante; today: string
     <Link
       to="/evento/$slug"
       params={{ slug: evento.slug }}
-      className="flex min-h-[4.5rem] items-center gap-3 rounded-xl border border-white/25 bg-white/10 p-2.5 pr-4 outline-none transition-colors hover:bg-white/20 focus-visible:ring-[3px] focus-visible:ring-white/60"
+      className="flex min-h-[4.5rem] items-center gap-3 rounded-xl border bg-card p-2.5 pr-4 outline-none transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <div
         aria-hidden
         className={cn(
           'flex size-14 shrink-0 flex-col items-center justify-center rounded-[10px] leading-none',
-          past ? 'bg-white/20 text-white' : 'bg-primary text-primary-foreground',
+          past ? 'bg-muted text-muted-foreground' : 'bg-primary text-primary-foreground',
         )}
       >
         <span className="text-xl font-black tabular-nums">{day}</span>
@@ -141,12 +140,6 @@ function EventRow({ evento, today }: { evento: EventoParticipante; today: string
           </span>
         )}
       </div>
-      <span
-        aria-label={`Boleto ${formatTicket(evento.boleto)}`}
-        className="shrink-0 text-lg font-black tabular-nums"
-      >
-        {formatTicket(evento.boleto)}
-      </span>
     </Link>
   );
 }
@@ -154,8 +147,8 @@ function EventRow({ evento, today }: { evento: EventoParticipante; today: string
 function EventListSkeleton() {
   return (
     <div role="status" aria-label="Cargando tus eventos" className="flex flex-col gap-3">
-      <Skeleton className="h-[4.5rem] w-full rounded-xl bg-white/20" />
-      <Skeleton className="h-[4.5rem] w-full rounded-xl bg-white/20" />
+      <Skeleton className="h-[4.5rem] w-full rounded-xl bg-muted" />
+      <Skeleton className="h-[4.5rem] w-full rounded-xl bg-muted" />
     </div>
   );
 }
@@ -163,13 +156,13 @@ function EventListSkeleton() {
 /** Mientras `/` valida el registro guardado (`GET /api/participantes/me`). */
 export function InicioSkeleton() {
   return (
-    <GlassCard role="status" aria-label="Cargando">
+    <BrandCard role="status" aria-label="Cargando">
       <div className="flex flex-col items-center gap-2">
-        <Skeleton className="mb-4 size-20 rounded-2xl bg-white/20" />
-        <Skeleton className="h-3 w-24 bg-white/20" />
-        <Skeleton className="h-8 w-40 bg-white/20" />
+        <Skeleton className="mb-5 h-14 w-40 rounded-lg bg-muted" />
+        <Skeleton className="h-3 w-24 bg-muted" />
+        <Skeleton className="h-8 w-40 bg-muted" />
       </div>
-      <Skeleton className="h-36 w-full rounded-xl bg-white/20" />
-    </GlassCard>
+      <Skeleton className="h-36 w-full rounded-xl bg-muted" />
+    </BrandCard>
   );
 }

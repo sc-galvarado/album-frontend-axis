@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useLayoutEffect, type CSSProperties, type ReactNode } from 'react';
 
 import type { AppEnv } from '@/config/runtime-config';
 import { useRuntimeConfig } from '@/config/runtime-config-context';
@@ -14,10 +14,23 @@ const BANNER_HEIGHT: Record<AppEnv, string> = {
  * Franja fija arriba que indica el ambiente: "Ambiente de pruebas" en pruebas (solo el ensayo local
  * del compose de despliegue), una franja chica "Local" en local y nada en prod. Envuelve toda la app y publica su alto en `--env-banner-h`
  * para que el resto de los layouts (incluido el sidebar fijo) se corra hacia abajo.
+ *
+ * El alto también se publica en `<html>`: lo que va en un portal (la hoja del sidebar en móvil)
+ * queda fuera de este envoltorio y, sin eso, leería el `0px` de `:root`. En prod no se toca nada.
  */
 export function EnvBannerFrame({ children }: { children: ReactNode }) {
   const { env } = useRuntimeConfig();
-  const style = { '--env-banner-h': BANNER_HEIGHT[env] } as CSSProperties;
+  const height = BANNER_HEIGHT[env];
+  const style = { '--env-banner-h': height } as CSSProperties;
+
+  useLayoutEffect(() => {
+    if (env === 'prod') return;
+    const root = document.documentElement;
+    root.style.setProperty('--env-banner-h', height);
+    return () => {
+      root.style.removeProperty('--env-banner-h');
+    };
+  }, [env, height]);
 
   return (
     <div style={style} className="pt-(--env-banner-h)">

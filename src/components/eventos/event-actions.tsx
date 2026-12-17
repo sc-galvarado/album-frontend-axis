@@ -1,15 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import {
-  Flag,
-  Gift,
-  Images,
-  Link2,
-  MoreVertical,
-  Play,
-  RotateCcw,
-  Trash2,
-  Users,
-} from 'lucide-react';
+import { Flag, Images, Link2, MoreVertical, Play, RotateCcw, Trash2, Users } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -58,11 +48,6 @@ export function EventActions({
         <DropdownMenuItem className={ITEM} asChild>
           <Link to="/admin/eventos/$id/fotos" params={{ id: evento.id }}>
             <Images /> Fotos
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem className={ITEM} asChild>
-          <Link to="/admin/sorteos" search={{ evento: evento.id }}>
-            <Gift /> Sorteos
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem className={ITEM} asChild>

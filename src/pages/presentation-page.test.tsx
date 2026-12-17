@@ -50,9 +50,9 @@ describe('/evento/$slug/presentacion', () => {
     expect(currentId()).toBe(ids[0]);
     expect(screen.getByText(/Subida por/)).toBeInTheDocument();
     expect(screen.getByText('Fiesta de fin de año')).toBeInTheDocument();
-    expect(screen.getByAltText('UNO')).toHaveAttribute(
+    expect(screen.getByAltText('Axis Urbana Honduras')).toHaveAttribute(
       'src',
-      '/images/registro/logo-uno-icono.jpg',
+      '/images/brand/logo-axis.jpg',
     );
     expect(screen.queryByText(/Boleto/)).not.toBeInTheDocument();
   });

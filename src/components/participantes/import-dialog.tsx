@@ -8,6 +8,7 @@ import { Progress } from '@/components/ui/progress';
 import { ResponsiveModal } from '@/components/ui/responsive-modal';
 import { buildTemplateCsv, buildWarningsCsv, downloadTextFile } from '@/lib/participants-file';
 import { formatNumber } from '@/lib/format';
+import { formatIdentidad } from '@/lib/identidad';
 import { runParticipantImport } from '@/mutation/participants/participant-import';
 import { participantKeys } from '@/queries/participants/participants.queries';
 import {
@@ -70,7 +71,7 @@ function ResultSummary({ phase }: { phase: Extract<ImportPhase, { kind: 'done' }
                 {warnings.map((warning) => (
                   <tr key={`${warning.fila}-${warning.motivo}`} className="border-t">
                     <td className="px-3 py-2">{warning.fila}</td>
-                    <td className="px-3 py-2 break-all">{warning.identidad}</td>
+                    <td className="px-3 py-2 break-all">{formatIdentidad(warning.identidad)}</td>
                     <td className="px-3 py-2">{warning.motivo}</td>
                   </tr>
                 ))}

@@ -220,7 +220,7 @@ export const photoDetailHandler = http.get('/api/fotos/:fotoId', ({ request, par
 
 function svg(width: number, height: number, label: string): HttpResponse<string> {
   return new HttpResponse(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#0087cc"/><text x="50%" y="50%" fill="#fff" text-anchor="middle" font-size="40">${label}</text></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#005c57"/><text x="50%" y="50%" fill="#fff" text-anchor="middle" font-size="40">${label}</text></svg>`,
     { headers: { 'Content-Type': 'image/svg+xml' } },
   );
 }

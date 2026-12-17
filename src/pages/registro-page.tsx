@@ -4,8 +4,8 @@ import { ArrowRight, CircleAlert, IdCard, Info, type LucideIcon } from 'lucide-r
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { LogoUnoBadge } from '@/components/brand/logo-uno';
-import { GlassCard } from '@/components/registro/glass-card';
+import { LogoAxis } from '@/components/brand/logo-axis';
+import { BrandCard } from '@/components/registro/brand-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/form';
 import { getApiErrorInfo } from '@/features/axios/helpers/api-error.helper';
 import { applyValidationErrors } from '@/features/axios/helpers/apply-validation-errors.helper';
-import { filterIdentidad, IDENTIDAD_MAX_LENGTH } from '@/lib/identidad';
+import { handleIdentidadChange, IDENTIDAD_MAX_LENGTH } from '@/lib/identidad';
 import { resolveParticipantRedirect } from '@/lib/participant-redirect';
 import { cn } from '@/lib/utils';
 import { useRegisterMutation } from '@/mutation/participants/register.mutation';
@@ -34,17 +34,17 @@ interface RegistroAlert {
 const itemOrder = (index: number) => ({ '--i': index }) as CSSProperties;
 
 /**
- * Campo de vidrio: sin caja, con línea inferior que se pinta al enfocar. 16 px de texto
+ * Campo sin caja, con línea inferior gris que pasa a Jade al enfocar. 16 px de texto
  * (`text-base`): con menos, iOS hace zoom al enfocar. El `placeholder=" "` hace flotar la etiqueta.
  */
 const inputClassName =
-  'peer glass-autofill block w-full appearance-none rounded-none border-0 border-b-2 border-white/60 bg-transparent px-0 py-2.5 text-base text-white transition-colors focus:border-brand-accent focus:ring-0 focus:outline-none aria-invalid:border-error-claro';
+  'peer field-autofill block w-full appearance-none rounded-none border-0 border-b-2 border-input bg-transparent px-0 py-2.5 text-base text-foreground transition-colors focus:border-secondary focus:ring-0 focus:outline-none aria-invalid:border-destructive';
 
 /** Etiqueta flotante: sobre el campo vacío y, al enfocar o con texto, chica arriba. */
 const labelClassName =
-  'absolute top-2.5 left-0 -z-10 origin-[0] -translate-y-6 scale-75 gap-2 text-base leading-6 font-normal text-white/85 transition duration-300 peer-placeholder-shown:translate-y-0 peer-placeholder-shown:scale-100 peer-focus:-translate-y-6 peer-focus:scale-75 peer-focus:text-white data-[error=true]:text-error-claro';
+  'absolute top-2.5 left-0 -z-10 origin-[0] -translate-y-6 scale-75 gap-2 text-base leading-6 font-normal text-muted-foreground transition duration-300 peer-placeholder-shown:translate-y-0 peer-placeholder-shown:scale-100 peer-focus:-translate-y-6 peer-focus:scale-75 peer-focus:text-secondary data-[error=true]:text-destructive';
 
-const messageClassName = 'text-sm font-medium text-error-claro';
+const messageClassName = 'text-sm font-medium text-destructive';
 
 function FloatingLabel({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
@@ -56,8 +56,8 @@ function FloatingLabel({ icon: Icon, children }: { icon: LucideIcon; children: R
 }
 
 /**
- * `/` sin registro en el teléfono: identidad (texto libre) en
- * una tarjeta de vidrio sobre la foto de la estación (el fondo lo pone `SkyLayout`, en la ruta).
+ * `/` sin registro en el teléfono: identidad (texto libre) en una tarjeta blanca sobre el patrón
+ * de Axis (el fondo lo pone `PatternLayout`, en la ruta).
  */
 export function RegistroPage() {
   const { redirect } = useSearch({ from: '/' });
@@ -96,13 +96,16 @@ export function RegistroPage() {
   const isPending = registerParticipant.isPending || form.formState.isSubmitting;
 
   return (
-    <GlassCard className="anim-card">
+    <BrandCard className="anim-card">
       <div className="text-center">
-        <LogoUnoBadge className="anim-logo mb-4" />
+        <LogoAxis className="anim-logo mb-5" />
         <h1 className="anim-item text-3xl font-bold" style={itemOrder(0)}>
           Registro
         </h1>
-        <p className="anim-item mt-2 text-sm leading-relaxed text-white/85" style={itemOrder(1)}>
+        <p
+          className="anim-item mt-2 text-sm leading-relaxed text-muted-foreground"
+          style={itemOrder(1)}
+        >
           Ingresá tu identidad para entrar a los álbumes.
         </p>
       </div>
@@ -114,10 +117,7 @@ export function RegistroPage() {
           className="space-y-8"
         >
           {alert && (
-            <Alert
-              variant="destructive"
-              className="border-error-claro/50 bg-noche/50 text-error-claro *:data-[slot=alert-description]:text-white"
-            >
+            <Alert variant="destructive">
               <CircleAlert />
               <AlertTitle>{alert.title}</AlertTitle>
               <AlertDescription>{alert.message}</AlertDescription>
@@ -133,7 +133,7 @@ export function RegistroPage() {
                   <input
                     {...field}
                     type="text"
-                    onChange={(event) => field.onChange(filterIdentidad(event.target.value))}
+                    onChange={(event) => handleIdentidadChange(event, field.value, field.onChange)}
                     inputMode="text"
                     autoComplete="off"
                     maxLength={IDENTIDAD_MAX_LENGTH}
@@ -149,7 +149,6 @@ export function RegistroPage() {
 
           <Button
             type="submit"
-            variant="secondary"
             size="lg"
             disabled={isPending}
             className="anim-item group w-full"
@@ -167,12 +166,12 @@ export function RegistroPage() {
       </Form>
 
       <p
-        className="anim-item flex items-start justify-center gap-2 text-center text-xs leading-snug text-white/85"
+        className="anim-item flex items-start justify-center gap-2 text-center text-xs leading-snug text-muted-foreground"
         style={itemOrder(4)}
       >
         <Info aria-hidden="true" className="mt-px size-4 shrink-0" />
         Las fotos que compartas serán visibles para los asistentes de los eventos.
       </p>
-    </GlassCard>
+    </BrandCard>
   );
 }

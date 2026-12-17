@@ -6,6 +6,7 @@ import {
   type ParsedApiResponse,
 } from '@/features/axios/helpers/api-response.helper';
 import { api } from '@/features/axios/lib/axios.lib';
+import { normalizeIdentidad } from '@/lib/identidad';
 import {
   importAvisoSchema,
   importDataSchema,
@@ -21,7 +22,6 @@ import {
 } from '@/schemas/participants/participants.schema';
 import type {
   AsistenciaBody,
-  ExclusionBody,
   ImportAviso,
   ImportBody,
   ImportData,
@@ -62,7 +62,7 @@ export async function listMyEvents(signal?: AbortSignal): Promise<MisEventosData
 }
 
 /**
- * GET /api/participantes/me/eventos/:slug: entra a un evento con su boleto. 403 si la persona no
+ * GET /api/participantes/me/eventos/:slug: entra a un evento. 403 si la persona no
  * está en la lista, 404 si el evento no existe (o el slug no es válido), 401 si el token no vale.
  */
 export async function getMyEvent(slug: string, signal?: AbortSignal): Promise<EventoParticipante> {
@@ -89,6 +89,16 @@ function toSaved(response: Parameters<typeof parseApiResponse>[1]): SavedPartici
   };
 }
 
+/**
+ * El texto de búsqueda como va a la API. Si es una identidad de solo dígitos (con guiones o espacios),
+ * va sin ellos (`normalizeIdentidad`); un nombre va tal cual. Vacío, no se manda.
+ */
+function searchTerm(buscar: string | undefined): string | undefined {
+  const text = buscar?.trim() ?? '';
+  if (text === '') return undefined;
+  return /^[\d\s-]+$/.test(text) ? normalizeIdentidad(text) : buscar;
+}
+
 /** GET /api/eventos/:eventoId/participantes: lista paginada con el resumen del evento completo. */
 export async function list(
   eventoId: string,
@@ -97,7 +107,7 @@ export async function list(
 ): Promise<ParticipantesData> {
   const response = await api.get<unknown>(base(eventoId), {
     params: {
-      buscar: params.buscar || undefined,
+      buscar: searchTerm(params.buscar),
       estado: params.estado,
       pagina: params.pagina,
       porPagina: params.porPagina,
@@ -130,16 +140,7 @@ export async function setAttendance(
   return toSaved(await api.put<unknown>(`${base(eventoId)}/${id}/asistencia`, body));
 }
 
-/** PUT .../:id/exclusion: excluye del sorteo (con motivo) o vuelve a incluir. */
-export async function setExclusion(
-  eventoId: string,
-  id: string,
-  body: ExclusionBody,
-): Promise<SavedParticipante> {
-  return toSaved(await api.put<unknown>(`${base(eventoId)}/${id}/exclusion`, body));
-}
-
-/** DELETE .../:id: quita de la lista (la persona no se borra). 409 si ganó un premio. */
+/** DELETE .../:id: quita de la lista (la persona no se borra). Un 409 trae su motivo. */
 export async function remove(eventoId: string, id: string): Promise<void> {
   await api.delete<unknown>(`${base(eventoId)}/${id}`);
 }

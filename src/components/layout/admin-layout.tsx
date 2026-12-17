@@ -1,8 +1,9 @@
 import { Link, useMatchRoute } from '@tanstack/react-router';
-import { CalendarDays, CircleUserRound, Gift, LogOut, Users } from 'lucide-react';
+import { CalendarDays, CircleUserRound, LogOut, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { LogoUnoBadge } from '@/components/brand/logo-uno';
+import { LogoAxis } from '@/components/brand/logo-axis';
+import { PatternBackground } from '@/components/registro/pattern-layout';
 import {
   Sidebar,
   SidebarContent,
@@ -10,7 +11,6 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarHeader,
   SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
@@ -25,7 +25,6 @@ import { useAuthStore } from '@/store/auth.store';
 const NAV_ITEMS = [
   { to: '/admin/eventos', label: 'Eventos', icon: CalendarDays },
   { to: '/admin/participantes', label: 'Participantes', icon: Users },
-  { to: '/admin/sorteos', label: 'Sorteos', icon: Gift },
 ] as const;
 
 function AdminNav() {
@@ -91,16 +90,20 @@ function AdminSessionFooter() {
 }
 
 /**
- * Layout de admin (/admin/..., salvo /admin/login): Sidebar de shadcn en escritorio
- * y Sheet en móvil (el propio Sidebar cambia a Sheet por debajo de 768px).
+ * Layout de admin (/admin/..., salvo /admin/login): Sidebar de shadcn (Grafito, ítem activo en
+ * Cobre) en escritorio y Sheet en móvil (el propio Sidebar cambia a Sheet por debajo de 768px).
+ * Detrás del contenido va el patrón de Axis sobre Mármol, y cada página se apoya en una superficie
+ * blanca para que las tablas se lean bien.
  */
 export function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider className="min-h-[calc(100svh-var(--env-banner-h))]">
       <Sidebar>
-        <SidebarHeader className="border-b border-sidebar-border px-4 py-4">
-          <LogoUnoBadge size="sm" />
-        </SidebarHeader>
+        <div className=' border-2 border-amber-950'>
+        <LogoAxis size="fill" className=" " />
+        </div>
+
+        
         <SidebarContent>
           <SidebarGroup>
             <SidebarGroupLabel className="text-sidebar-foreground/70 tracking-widest uppercase">
@@ -119,9 +122,14 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             aria-label="Abrir menú"
             className="size-11 text-brand-foreground hover:bg-brand-foreground/10 hover:text-brand-foreground"
           />
-          <LogoUnoBadge size="sm" />
+          <LogoAxis size="sm" className="w-fit" />
         </header>
-        <main className="w-full flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
+        <main className="relative isolate w-full flex-1 px-3 py-4 md:px-8 md:py-8">
+          <PatternBackground />
+          <div className="mx-auto w-full max-w-6xl rounded-2xl border bg-card p-4 text-card-foreground shadow-xl shadow-grafito/10 md:p-6">
+            {children}
+          </div>
+        </main>
       </SidebarInset>
     </SidebarProvider>
   );

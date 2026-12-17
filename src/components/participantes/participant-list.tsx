@@ -3,8 +3,6 @@ import {
   ParticipantActions,
   type ParticipantActionHandlers,
 } from '@/components/participantes/participant-actions';
-import { WinnerMark } from '@/components/participantes/winner-mark';
-import { ParticipationSwitch } from '@/components/participantes/participation-switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -15,19 +13,13 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { formatTicket } from '@/lib/ticket';
+import { formatIdentidad } from '@/lib/identidad';
 import { cn } from '@/lib/utils';
 import type { ParticipanteEvento } from '@/types/participants/event-participants.type';
-import type { GanadorEvento } from '@/types/raffles/raffles.type';
 
 interface ParticipantListProps extends ParticipantActionHandlers {
   participantes: ParticipanteEvento[];
   onMark: (participante: ParticipanteEvento, presente: boolean) => void;
-  onToggle: (participante: ParticipanteEvento, participa: boolean) => void;
-  /** Participante con un cambio de exclusión en curso. */
-  pendingId: string | null;
-  /** Los ganadores del evento por id de participante (marca `Ganó` y "Quitar" deshabilitado). */
-  winners: Map<string, GanadorEvento>;
   /** Mientras llega la página nueva se sigue viendo la anterior, atenuada. */
   isFetching: boolean;
 }
@@ -37,9 +29,6 @@ export function ParticipantList({
   participantes,
   isFetching,
   onMark,
-  onToggle,
-  pendingId,
-  winners,
   ...handlers
 }: ParticipantListProps) {
   const isMobile = useIsMobile();
@@ -51,38 +40,17 @@ export function ParticipantList({
         aria-label="Participantes"
       >
         {participantes.map((participante) => (
-          <li
-            key={participante.id}
-            className={cn(
-              'flex flex-col gap-3 rounded-lg border bg-card p-4',
-              participante.excluido && 'bg-muted/50',
-            )}
-          >
+          <li key={participante.id} className="flex flex-col gap-3 rounded-lg border bg-card p-4">
             <div className="flex items-start gap-3">
-              <p className="min-w-16 text-3xl leading-none font-black text-brand tabular-nums">
-                {formatTicket(participante.boleto)}
-              </p>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className="font-medium break-words">{participante.persona.name}</p>
-                {winners.get(participante.id) && (
-                  <WinnerMark ganador={winners.get(participante.id) as GanadorEvento} />
-                )}
                 <p className="text-sm tracking-wider text-muted-foreground tabular-nums">
-                  {participante.persona.identidad}
+                  {formatIdentidad(participante.persona.identidad)}
                 </p>
               </div>
-              <ParticipantActions
-                participante={participante}
-                isWinner={winners.has(participante.id)}
-                {...handlers}
-              />
+              <ParticipantActions participante={participante} {...handlers} />
             </div>
             <AttendanceCell participante={participante} onMark={onMark} block />
-            <ParticipationSwitch
-              participante={participante}
-              onToggle={onToggle}
-              pendingId={pendingId}
-            />
           </li>
         ))}
       </ul>
@@ -94,11 +62,9 @@ export function ParticipantList({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-24 px-4">Boleto</TableHead>
-            <TableHead>Nombre</TableHead>
+            <TableHead className="px-4">Nombre</TableHead>
             <TableHead>Identidad</TableHead>
             <TableHead>Asistencia</TableHead>
-            <TableHead>Sorteo</TableHead>
             <TableHead className="w-14">
               <span className="sr-only">Acciones</span>
             </TableHead>
@@ -106,37 +72,16 @@ export function ParticipantList({
         </TableHeader>
         <TableBody>
           {participantes.map((participante) => (
-            <TableRow key={participante.id} className={cn(participante.excluido && 'bg-muted/40')}>
-              <TableCell className="px-4 py-3 text-lg font-black text-brand tabular-nums">
-                {formatTicket(participante.boleto)}
-              </TableCell>
-              <TableCell className="font-medium">
-                <div className="flex flex-col items-start gap-1">
-                  {participante.persona.name}
-                  {winners.get(participante.id) && (
-                    <WinnerMark ganador={winners.get(participante.id) as GanadorEvento} />
-                  )}
-                </div>
-              </TableCell>
+            <TableRow key={participante.id}>
+              <TableCell className="px-4 py-3 font-medium">{participante.persona.name}</TableCell>
               <TableCell className="tracking-wider tabular-nums">
-                {participante.persona.identidad}
+                {formatIdentidad(participante.persona.identidad)}
               </TableCell>
               <TableCell>
                 <AttendanceCell participante={participante} onMark={onMark} />
               </TableCell>
-              <TableCell>
-                <ParticipationSwitch
-                  participante={participante}
-                  onToggle={onToggle}
-                  pendingId={pendingId}
-                />
-              </TableCell>
               <TableCell className="py-1">
-                <ParticipantActions
-                  participante={participante}
-                  isWinner={winners.has(participante.id)}
-                  {...handlers}
-                />
+                <ParticipantActions participante={participante} {...handlers} />
               </TableCell>
             </TableRow>
           ))}

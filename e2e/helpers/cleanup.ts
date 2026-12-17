@@ -80,8 +80,17 @@ export async function addParticipantByApi(
 }
 
 /**
+ * La identidad como la compara el backend (`identidadKey`): sin guiones ni espacios y en mayúsculas.
+ * La API guarda la identidad como llegó (el frontend la manda sin guiones; las viejas los tienen).
+ */
+function identidadKey(identidad: string): string {
+  return identidad.replace(/[-\s]/g, '').toUpperCase();
+}
+
+/**
  * La asistencia (`invitado` o `presente`) de una persona en la lista de un evento, por la API del
  * Admin; `null` si no está en la lista. Sirve para comprobar que entrar al evento no marca presente.
+ * La identidad puede venir con guiones o sin ellos.
  */
 export async function getAttendanceByApi(
   eventoId: string,
@@ -91,13 +100,15 @@ export async function getAttendanceByApi(
   if (!api) throw new Error('Faltan E2E_ADMIN_USERNAME y E2E_ADMIN_PASSWORD (o el login falló).');
   try {
     const response = await api.get(`/api/eventos/${eventoId}/participantes`, {
-      params: { buscar: identidad },
+      params: { buscar: identidadKey(identidad) },
     });
     if (!response.ok()) throw new Error(`No se pudo leer la lista: ${response.status()}`);
     const body = (await response.json()) as ApiEnvelope<{
       participantes: { asistencia: string; persona: { identidad: string } }[];
     }>;
-    const found = body.data.participantes.find((item) => item.persona.identidad === identidad);
+    const found = body.data.participantes.find(
+      (item) => identidadKey(item.persona.identidad) === identidadKey(identidad),
+    );
     return found?.asistencia ?? null;
   } finally {
     await api.dispose();

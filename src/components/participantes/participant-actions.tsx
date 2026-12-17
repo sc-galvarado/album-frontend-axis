@@ -22,11 +22,8 @@ export function ParticipantActions({
   participante,
   onEdit,
   onRemove,
-  isWinner = false,
 }: ParticipantActionHandlers & {
   participante: ParticipanteEvento;
-  /** Un ganador no se puede quitar de la lista (el backend responde 409). */
-  isWinner?: boolean;
 }) {
   return (
     <DropdownMenu>
@@ -43,16 +40,10 @@ export function ParticipantActions({
         <DropdownMenuItem
           variant="destructive"
           className={ITEM}
-          disabled={isWinner}
           onSelect={() => onRemove(participante)}
         >
           <UserMinus /> Quitar de la lista
         </DropdownMenuItem>
-        {isWinner && (
-          <p className="px-2 pb-1.5 text-xs text-muted-foreground">
-            Ganó un premio en este evento.
-          </p>
-        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

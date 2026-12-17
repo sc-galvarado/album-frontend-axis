@@ -24,9 +24,9 @@ describe('/ sin registro: formulario', () => {
     renderApp('/');
     expect(await screen.findByRole('heading', { level: 1, name: 'Registro' })).toBeInTheDocument();
     expect(screen.getByText('Ingresá tu identidad para entrar a los álbumes.')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'UNO' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: 'Axis Urbana Honduras' })).toHaveAttribute(
       'src',
-      '/images/registro/logo-uno-icono.jpg',
+      '/images/brand/logo-axis.jpg',
     );
     const identidad = screen.getByLabelText('Número de identidad');
     expect(identidad).toHaveAttribute('inputmode', 'text');
@@ -44,14 +44,30 @@ describe('/ sin registro: formulario', () => {
     expect(screen.getByRole('button', { name: 'Registrarse' })).toBeEnabled();
   });
 
-  it('es texto libre: no agrega ni mueve guiones mientras se escribe', async () => {
+  it('si son solo dígitos, pone los guiones mientras se escribe', async () => {
     renderApp('/');
     const user = userEvent.setup();
     const identidad = await screen.findByLabelText('Número de identidad');
-    await user.type(identidad, '0801199704643');
-    expect(identidad).toHaveValue('0801199704643');
+    await user.type(identidad, '94946');
+    expect(identidad).toHaveValue('9494-6');
+    await user.type(identidad, '51313993');
+    expect(identidad).toHaveValue('9494-6513-13993');
+    // Retroceso sobre el guion borra también el dígito de atrás (si no, el guion volvería).
     await user.clear(identidad);
-    await user.type(identidad, '01-2507-2005-00044');
+    await user.type(identidad, '94946');
+    await user.keyboard('{ArrowLeft}{Backspace}');
+    expect(identidad).toHaveValue('9496');
+  });
+
+  it('con letras o con más de 13 dígitos queda como se escribe', async () => {
+    renderApp('/');
+    const user = userEvent.setup();
+    const identidad = await screen.findByLabelText('Número de identidad');
+    await user.type(identidad, 'ab12345678');
+    expect(identidad).toHaveValue('ab12345678');
+    await user.clear(identidad);
+    await user.click(identidad);
+    await user.paste('01-2507-2005-00044');
     expect(identidad).toHaveValue('01-2507-2005-00044');
   });
 
@@ -144,11 +160,11 @@ describe('/ sin registro: formulario', () => {
 
   it('con éxito guarda el registro y se queda en / mostrando el listado', async () => {
     const { router } = renderApp('/');
-    const background = await screen.findByTestId('sky-background');
+    const background = await screen.findByTestId('pattern-background');
     await fillAndSubmit('0802199900001');
     expect(await screen.findByRole('heading', { level: 1, name: 'Álbumes' })).toBeInTheDocument();
     // El fondo es el mismo (no se vuelve a montar ni a animar): solo cambia la tarjeta.
-    expect(screen.getByTestId('sky-background')).toBe(background);
+    expect(screen.getByTestId('pattern-background')).toBe(background);
     expect(screen.getByText('Hola, Ana')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
 
@@ -168,6 +184,7 @@ describe('/ sin registro: formulario', () => {
     renderApp('/');
     await fillAndSubmit('0801199704643');
     expect(await screen.findByText('Hola, María')).toBeInTheDocument();
+    // En el campo se ve con guiones; a la API va sin ellos.
     expect(body).toEqual({ identidad: '0801199704643' });
     expect(useParticipantStore.getState().participante?.name).toBe('María López');
     server.events.removeAllListeners();
@@ -181,7 +198,7 @@ describe('/ sin registro: formulario', () => {
     ).toBeInTheDocument();
     const identidad = screen.getByLabelText('Número de identidad');
     expect(identidad).toHaveAttribute('aria-invalid', 'true');
-    expect(identidad).toHaveValue(UNKNOWN_IDENTIDAD);
+    expect(identidad).toHaveValue('9999-9999-99999');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(useParticipantStore.getState().token).toBeNull();
   });
@@ -213,60 +230,21 @@ describe('/ sin registro: formulario', () => {
 });
 
 describe('/ sin registro: fondo', () => {
-  const originalMatchMedia = window.matchMedia;
-
   afterEach(() => {
-    window.matchMedia = originalMatchMedia;
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  function mockMatchMedia(matchingQuery: string) {
-    window.matchMedia = (query: string): MediaQueryList => ({
-      matches: query === matchingQuery,
-      media: query,
-      onchange: null,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      addListener: () => {},
-      removeListener: () => {},
-      dispatchEvent: () => false,
-    });
-  }
-
-  async function renderRegistro() {
+  it('es el patrón de Axis sobre Mármol, sin foto ni canvas, y la tarjeta es blanca', async () => {
     const consoleError = vi.spyOn(console, 'error');
-    const result = renderApp('/');
-    await screen.findByRole('heading', { level: 1, name: 'Registro' });
-    const background = screen.getByTestId('sky-background');
-    return { ...result, background, consoleError };
-  }
-
-  it('sin WebGL (jsdom) queda la foto, sin canvas y sin errores', async () => {
-    const { background, consoleError } = await renderRegistro();
-    expect(background.querySelector('.bg-registro-hero')).not.toBeNull();
+    renderApp('/');
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Registro' });
+    const background = screen.getByTestId('pattern-background');
+    expect(background).toHaveAttribute('aria-hidden', 'true');
+    expect(background).toHaveClass('bg-muted');
+    expect(background.querySelector('.bg-patron-axis')).not.toBeNull();
     expect(background.querySelector('canvas')).toBeNull();
-    expect(consoleError).not.toHaveBeenCalled();
-  });
-
-  it('con prefers-reduced-motion queda la foto, sin canvas y sin errores', async () => {
-    // Aunque el navegador tenga WebGL, con movimiento reducido no se crea el contexto.
-    vi.stubGlobal('WebGLRenderingContext', function WebGLRenderingContext() {});
-    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
-    mockMatchMedia('(prefers-reduced-motion: reduce)');
-    const { background, consoleError } = await renderRegistro();
-    expect(background.querySelector('.bg-registro-hero')).not.toBeNull();
-    expect(background.querySelector('canvas')).toBeNull();
-    expect(getContext).not.toHaveBeenCalled();
-    expect(consoleError).not.toHaveBeenCalled();
-  });
-
-  it('si el navegador no da el contexto WebGL, queda la foto sin canvas', async () => {
-    vi.stubGlobal('WebGLRenderingContext', function WebGLRenderingContext() {});
-    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    const { background, consoleError } = await renderRegistro();
-    expect(getContext).toHaveBeenCalledWith('webgl', expect.any(Object));
-    expect(background.querySelector('canvas')).toBeNull();
+    expect(heading.closest('.bg-card')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Registrarse' })).toHaveClass('bg-primary');
     expect(consoleError).not.toHaveBeenCalled();
   });
 });

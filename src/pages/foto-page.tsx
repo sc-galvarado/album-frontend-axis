@@ -120,7 +120,7 @@ export function FotoPage({ photoId }: { photoId: string }) {
       </div>
 
       <div className="flex flex-col gap-3 px-4 py-5 md:px-14">
-        <p className="text-xs font-bold tracking-widest text-primary uppercase">{evento.name}</p>
+        <p className="text-xs font-bold tracking-widest text-muted uppercase">{evento.name}</p>
         {foto.descripcion && <p className="text-base leading-relaxed">{foto.descripcion}</p>}
         <p className="text-sm text-white/80">Subida por {foto.autor.nombre}</p>
         <p className="text-sm text-white/60">

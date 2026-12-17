@@ -65,7 +65,7 @@ async function loginAndOpen(page: Page, evento: TestEvent): Promise<void> {
 }
 
 async function searchFor(page: Page, text: string): Promise<void> {
-  await page.getByLabel('Buscar por nombre, identidad o boleto').fill(text);
+  await page.getByLabel('Buscar por nombre o identidad').fill(text);
   // Un texto de solo dígitos queda entre comillas en la URL (el router la lee como JSON).
   await expect(page).toHaveURL(
     (url) => url.searchParams.get('buscar')?.replace(/^"|"$/g, '') === text,
@@ -77,7 +77,7 @@ async function openActions(page: Page, name: string, action: string): Promise<vo
   await page.getByRole('menuitem', { name: action }).click();
 }
 
-test('participantes: agregar, buscar, editar, pasar lista, excluir e incluir y quitar de la lista', async ({
+test('participantes: agregar, buscar, editar, pasar lista y quitar de la lista', async ({
   page,
   isMobile,
 }) => {
@@ -96,20 +96,23 @@ test('participantes: agregar, buscar, editar, pasar lista, excluir e incluir y q
       page.getByText('Todavía nadie en la lista. Agregá participantes o importá una lista.'),
     ).toBeVisible();
 
-    // Alta: el modal con la máscara de la identidad; el primero tiene el boleto #001.
+    // Alta: el modal con la máscara de la identidad; la tabla no muestra boleto.
     await page.getByRole('button', { name: 'Agregar participante' }).click();
     const modal = page.getByRole('dialog', { name: 'Agregar participante' });
     await modal.getByLabel('Nombre').fill(name);
     await modal.getByLabel('Identidad').fill(identidad);
+    // Solo dígitos: el campo pone los guiones en vivo (a la API va sin ellos).
     await expect(modal.getByLabel('Identidad')).toHaveValue(withDashes(identidad));
     await modal.getByRole('button', { name: 'Agregar participante' }).click();
     await expect(page.getByText('Participante agregado').first()).toBeVisible();
     await expect(modal).toHaveCount(0);
     await expect(page.getByText(name, { exact: true })).toBeVisible();
-    await expect(page.getByText('#001')).toBeVisible();
+    // La lista la muestra con guiones aunque se haya guardado sin ellos.
+    await expect(page.getByText(withDashes(identidad), { exact: true })).toBeVisible();
+    await expect(page.getByText('#001')).toHaveCount(0);
     await expect(page.getByLabel('Resumen de asistencia')).toContainText('0 de 1 llegaron');
 
-    // La misma identidad otra vez: 409 "Ya está en la lista" en el campo.
+    // La misma identidad otra vez: 409 "Ya está en la lista" en el campo (el message es el de la API).
     await page.getByRole('button', { name: 'Agregar participante' }).click();
     await modal.getByLabel('Nombre').fill('Otra Persona');
     await modal.getByLabel('Identidad').fill(identidad);
@@ -118,21 +121,20 @@ test('participantes: agregar, buscar, editar, pasar lista, excluir e incluir y q
     await page.keyboard.press('Escape');
     await expect(modal).toHaveCount(0);
 
-    // Búsqueda (con debounce): por nombre, por identidad parcial y por boleto.
+    // Búsqueda (con debounce): por nombre y por identidad parcial.
     await searchFor(page, name);
     await expect(page.getByText(name, { exact: true })).toBeVisible();
     await searchFor(page, identidad.slice(0, 9));
     await expect(page.getByText(name, { exact: true })).toBeVisible();
-    await searchFor(page, '1');
-    await expect(page.getByText(name, { exact: true })).toBeVisible();
     await searchFor(page, 'zzzzzz');
     await expect(page.getByText('Nadie coincide con la búsqueda.')).toBeVisible();
-    await page.getByLabel('Buscar por nombre, identidad o boleto').fill('');
+    await page.getByLabel('Buscar por nombre o identidad').fill('');
     await expect(page.getByText(name, { exact: true })).toBeVisible();
 
     // Editar.
     await openActions(page, name, 'Editar');
     const edit = page.getByRole('dialog', { name: 'Editar participante' });
+    await expect(edit.getByLabel('Identidad')).toHaveValue(withDashes(identidad));
     await edit.getByLabel('Nombre').fill(edited);
     await edit.getByRole('button', { name: 'Guardar' }).click();
     await expect(page.getByText('Participante actualizado').first()).toBeVisible();
@@ -147,24 +149,14 @@ test('participantes: agregar, buscar, editar, pasar lista, excluir e incluir y q
     await expect(page.getByLabel('Resumen de asistencia')).toContainText('0 de 1 llegaron');
     await expect(page.getByRole('button', { name: `Marcar presente a ${edited}` })).toBeVisible();
 
-    // Excluir del sorteo con motivo (obligatorio) e incluir de nuevo.
-    await page.getByRole('switch', { name: `Excluir a ${edited} del sorteo` }).click();
-    const exclude = page.getByRole('dialog', { name: 'Excluir del sorteo' });
-    await exclude.getByRole('button', { name: 'Excluir' }).click();
-    await expect(exclude.getByText('Escribí el motivo (3 a 200 caracteres).')).toBeVisible();
-    await exclude.getByLabel('Motivo').fill('Es parte del comité');
-    await exclude.getByRole('button', { name: 'Excluir' }).click();
-    await expect(page.getByText('Excluido del sorteo').first()).toBeVisible();
-    await expect(page.getByText(/Es parte del comité · /)).toBeVisible();
-    await page.getByRole('switch', { name: `Incluir a ${edited} en el sorteo` }).click();
-    await expect(page.getByText('Incluido en el sorteo').first()).toBeVisible();
-    await expect(page.getByText(/Es parte del comité/)).toHaveCount(0);
+    // Sin sorteos: no hay switch de exclusión.
+    await expect(page.getByRole('switch')).toHaveCount(0);
 
-    // Quitar de la lista: pide confirmación y el boleto no se reutiliza.
+    // Quitar de la lista: pide confirmación.
     await openActions(page, edited, 'Quitar de la lista');
     const confirm = page.getByRole('alertdialog');
     await expect(confirm).toContainText(
-      `Se quita a ${edited} de la lista de este evento. Su boleto #001 no se vuelve a usar.`,
+      `Se quita a ${edited} de la lista de este evento. Ya no va a poder entrar.`,
     );
     await confirm.getByRole('button', { name: 'Quitar de la lista' }).click();
     await expect(page.getByText('Participante quitado de la lista').first()).toBeVisible();
@@ -189,7 +181,8 @@ test('participantes: importar un CSV con una fila inválida y una repetida', asy
   const csv = [
     'Nombre,Identidad',
     `${first.name},${first.identidad}`,
-    `Sin Identidad Valida,123`,
+    // La identidad es texto libre (letras, dígitos y guiones): `#` es lo que el backend rechaza.
+    `Sin Identidad Valida,12#34`,
     `${second.name},${withDashes(second.identidad)}`,
     `${first.name} Repetido,${first.identidad}`,
   ].join('\n');
@@ -216,10 +209,10 @@ test('participantes: importar un CSV con una fila inválida y una repetida', asy
     await dialog.getByRole('button', { name: 'Listo' }).click();
     await expect(dialog).toHaveCount(0);
 
-    // Los dos entraron con boletos consecutivos, en el orden del archivo.
+    // Los dos entraron a la lista.
     const rows = page.getByRole('row');
-    await expect(rows.filter({ hasText: first.name })).toContainText('#001');
-    await expect(rows.filter({ hasText: second.name })).toContainText('#002');
+    await expect(rows.filter({ hasText: first.name })).toHaveCount(1);
+    await expect(rows.filter({ hasText: second.name })).toHaveCount(1);
     await expect(page.getByLabel('Resumen de asistencia')).toContainText('0 de 2 llegaron');
 
     // Pasar lista al segundo.
@@ -242,10 +235,10 @@ test('participantes: en el celular, "Marcar presente" con el pulgar', async ({
     await addParticipantByApi(evento.id, name, randomIdentidad());
     await loginAndOpen(page, evento);
 
-    // Tarjetas (no tabla): el boleto grande y el botón de asistencia a lo ancho, de 44 px o más.
+    // Tarjetas (no tabla): el nombre y el botón de asistencia a lo ancho, de 44 px o más.
     await expect(page.getByRole('table')).toHaveCount(0);
     const card = page.getByRole('listitem').filter({ hasText: name });
-    await expect(card.getByText('#001')).toBeVisible();
+    await expect(card.getByText(name, { exact: true })).toBeVisible();
     const button = card.getByRole('button', { name: `Marcar presente a ${name}` });
     const box = await button.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);

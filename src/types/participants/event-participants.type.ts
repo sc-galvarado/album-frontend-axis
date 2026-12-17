@@ -2,8 +2,6 @@ import type { z } from 'zod';
 
 import type {
   asistenciaBodySchema,
-  exclusionBodySchema,
-  exclusionFormSchema,
   falloEventSchema,
   finEventSchema,
   importAvisoSchema,
@@ -16,6 +14,7 @@ import type {
   importacionProgresoSchema,
   importacionSchema,
   paginacionSchema,
+  PARTICIPANT_FILTERS,
   participanteBodySchema,
   participanteDataSchema,
   participanteEventoSchema,
@@ -27,7 +26,7 @@ import type {
   resumenSchema,
 } from '@/schemas/participants/event-participants.schema';
 
-/** Un participante de la lista de un evento (la persona, su boleto, su asistencia y su exclusión). */
+/** Un participante de la lista de un evento (la persona y su asistencia). */
 export type ParticipanteEvento = z.infer<typeof participanteEventoSchema>;
 export type Paginacion = z.infer<typeof paginacionSchema>;
 export type Resumen = z.infer<typeof resumenSchema>;
@@ -37,8 +36,6 @@ export type ParticipanteBody = z.infer<typeof participanteBodySchema>;
 export type ParticipantePatchBody = z.infer<typeof participantePatchBodySchema>;
 export type ParticipantFormValues = z.input<typeof participantFormSchema>;
 export type AsistenciaBody = z.infer<typeof asistenciaBodySchema>;
-export type ExclusionBody = z.infer<typeof exclusionBodySchema>;
-export type ExclusionFormValues = z.input<typeof exclusionFormSchema>;
 
 /** Participante guardado y los avisos de la API (nombre conservado, persona en otros eventos). */
 export interface SavedParticipante {
@@ -48,10 +45,10 @@ export interface SavedParticipante {
 
 /** Search params de la pantalla (lo que vive en la URL). */
 export type ParticipantesSearch = z.infer<typeof participantesSearchSchema>;
-/** Lo que se elige en la pantalla (incluye Ganadores). */
+/** Lo que se elige en la pantalla. */
 export type ParticipantesView = NonNullable<ParticipantesSearch['estado']>;
 /** Los filtros del listado de la API. */
-export type ParticipantesFilter = Exclude<ParticipantesView, 'ganadores'>;
+export type ParticipantesFilter = (typeof PARTICIPANT_FILTERS)[number];
 /** Params de GET /api/eventos/:eventoId/participantes. */
 export interface ParticipantesParams {
   buscar?: string;

@@ -41,7 +41,7 @@ describe('/admin/eventos', () => {
     const proximos = within(screen.getByRole('list', { name: 'Próximos' }));
     expect(proximos.getByText('Fiesta de fin de año')).toBeInTheDocument();
     const anteriores = within(screen.getByRole('list', { name: 'Anteriores' }));
-    expect(anteriores.getByText('Día de la familia UNO')).toBeInTheDocument();
+    expect(anteriores.getByText('Día de la familia Axis')).toBeInTheDocument();
     expect(cardOf('Fiesta de fin de año')).toHaveTextContent('20 de diciembre de 2026');
     expect(cardOf('Fiesta de fin de año')).toHaveTextContent('/evento/fiesta-de-fin-de-ano');
   });
@@ -61,7 +61,7 @@ describe('/admin/eventos', () => {
   it('sin descripción la tarjeta no muestra nada en su lugar', async () => {
     setMockSession(true);
     await openPage();
-    await screen.findByText('Día de la familia UNO');
+    await screen.findByText('Día de la familia Axis');
     expect(screen.queryByText('Sin descripción')).not.toBeInTheDocument();
   });
 
@@ -273,14 +273,14 @@ describe('/admin/eventos', () => {
     setMockSession(true);
     const user = userEvent.setup();
     await openPage();
-    await openAction(user, 'Día de la familia UNO', 'Eliminar');
+    await openAction(user, 'Día de la familia Axis', 'Eliminar');
     const dialog = await screen.findByRole('alertdialog');
     await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }));
     expect(await within(dialog).findByText('No se puede eliminar')).toBeInTheDocument();
     expect(
       within(dialog).getByText('El evento ya tiene participantes, fotos o sorteos.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Día de la familia UNO')).toBeInTheDocument();
+    expect(screen.getByText('Día de la familia Axis')).toBeInTheDocument();
   });
 });
 
@@ -294,15 +294,15 @@ describe('sidebar y rutas', () => {
     expect(screen.getByRole('link', { name: 'Eventos' })).toHaveAttribute('data-active', 'false');
     const labels = screen.getAllByRole('link').map((link) => link.textContent);
     expect(labels.indexOf('Eventos')).toBeLessThan(labels.indexOf('Participantes'));
-    expect(labels.indexOf('Participantes')).toBeLessThan(labels.indexOf('Sorteos'));
+    expect(labels).not.toContain('Sorteos');
   });
 
   it('"Ver participantes" abre la lista de ese evento', async () => {
     setMockSession(true);
     const { router } = await openPage();
     const user = userEvent.setup();
-    await screen.findByText('Día de la familia UNO');
-    await openAction(user, 'Día de la familia UNO', 'Ver participantes');
+    await screen.findByText('Día de la familia Axis');
+    await openAction(user, 'Día de la familia Axis', 'Ver participantes');
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/participantes'));
     expect(router.state.location.search).toMatchObject({
       evento: '00000000-0000-4000-8000-000000000e02',

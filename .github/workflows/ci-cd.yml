@@ -62,7 +62,7 @@ jobs:
     timeout-minutes: 25
     env:
       PORTAINER_WEBHOOK_URL: ${{ secrets.PORTAINER_WEBHOOK_URL }}
-      # /version.json por la red interna album-prod-net (el runner está unido a ella):
+      # /version.json por la red interna axis-prod-net (el runner está unido a ella):
       # http://frontend:8080/version.json. Desde un contenedor, la IP del servidor no responde.
       HEALTH_URL: ${{ vars.HEALTH_URL }}
       PORTAINER_TLS_INSECURE: ${{ vars.PORTAINER_TLS_INSECURE }}
@@ -109,7 +109,7 @@ jobs:
           echo "::error::El frontend nuevo no apareció en ${HEALTH_TIMEOUT_SECONDS}s. Revisar el build y los logs del stack en Portainer."
           exit 1
 
-      # El nginx del frontend tiene que llegar al backend por la red album-prod-net.
+      # El nginx del frontend tiene que llegar al backend por la red axis-prod-net.
       - name: Verificar proxy al backend (/api/health/live)
         run: |
           deadline=$(cat "$RUNNER_TEMP/deploy_deadline")
@@ -124,5 +124,5 @@ jobs:
             echo "Esperando... (${url} → ${code:-sin respuesta})"
             sleep 15
           done
-          echo "::error::${url} no respondió 200 en ${HEALTH_TIMEOUT_SECONDS}s. Revisar que el stack del backend esté arriba y en la red album-prod-net."
+          echo "::error::${url} no respondió 200 en ${HEALTH_TIMEOUT_SECONDS}s. Revisar que el stack del backend esté arriba y en la red axis-prod-net."
           exit 1

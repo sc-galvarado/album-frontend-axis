@@ -60,7 +60,7 @@ describe('/evento/$slug/album', () => {
     seedAlbum(TODAY_EVENT_SLUG, 5);
     await openAlbum();
     expect(screen.getByText('Álbum del evento')).toBeInTheDocument();
-    expect(screen.getByText('Cena y sorteos con todo el equipo.')).toBeInTheDocument();
+    expect(screen.getByText('Cena y fotos con todo el equipo.')).toBeInTheDocument();
     await waitFor(() => expect(tiles()).toHaveLength(5));
     expect(screen.getByTestId('album-total')).toHaveTextContent('5 fotos');
     expect(screen.getByText('Más recientes primero')).toBeInTheDocument();
